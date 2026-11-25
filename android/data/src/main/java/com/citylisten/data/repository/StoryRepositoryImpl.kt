@@ -10,29 +10,29 @@ import com.citylisten.data.remote.safeApiCall
 import com.citylisten.domain.model.Place
 import com.citylisten.domain.model.Story
 import com.citylisten.domain.repository.StoryRepository
-import com.citylisten.domain.result.DomainException
 import com.citylisten.domain.result.DomainResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
+/**
+ * Generates stories with the backend LLM and falls back to local composition
+ * from OSM/Wikipedia facts when the service is unavailable.
+ *
+ * The fallback is important for the core walk flow: a place story should still
+ * play when the network is slow, the LLM is down or the user is offline.
+ */
 class StoryRepositoryImpl @Inject constructor(
     private val api: CityListenApi,
-    private val storyDao: StoryDao
+    private val storyDao: StoryDao,
+    private val localStoryComposer: LocalStoryComposer
 ) : StoryRepository {
 
     override suspend fun generate(place: Place, language: String): Story {
-        val request = GenerateStoryRequest(place.id, language)
-        val result = safeApiCall { api.generateStory(request) }
-
-        return when (result) {
-            is DomainResult.Success -> {
-                val story = result.data.toDomain()
-                storyDao.insert(story.toEntity())
-                story
-            }
-            is DomainResult.Failure -> throw DomainException(result.error)
-        }
+        val story = remoteStory(place, language)
+            ?: localStoryComposer.compose(place, language)
+        storyDao.insert(story.toEntity())
+        return story
     }
 
     override suspend fun save(story: Story) {
@@ -40,12 +40,48 @@ class StoryRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getCached(placeId: String, language: String): Story? {
-        return storyDao.getCached(placeId, language)?.toDomain()
+        return storyDao.getCached(placeId, language)?.toDomain()?.copy(cached = true)
     }
 
     override fun observeHistory(): Flow<List<Story>> {
         return storyDao.observeAll().map { entities ->
             entities.map { it.toDomain() }
         }
+    }
+
+    private suspend fun remoteStory(place: Place, language: String): Story? {
+        val address = place.facts
+            .firstOrNull { it.text.startsWith(ADDRESS_PREFIX) }
+            ?.text
+            ?.removePrefix(ADDRESS_PREFIX)
+            ?.trim()
+        val request = GenerateStoryRequest(
+            placeId = place.id,
+            language = language.take(2),
+            placeName = place.name,
+            placeType = place.type.name.lowercase(),
+            address = address,
+            facts = place.facts
+                .map { it.text }
+                .filter { it.isNotBlank() }
+                .take(MAX_FACTS)
+        )
+        return when (val result = safeApiCall { api.generateStory(request) }) {
+            is DomainResult.Success -> {
+                val remote = result.data.toDomain()
+                if (remote.text.length < MIN_REMOTE_TEXT_LENGTH) {
+                    null
+                } else {
+                    remote.copy(title = place.name ?: remote.title)
+                }
+            }
+            is DomainResult.Failure -> null
+        }
+    }
+
+    companion object {
+        private const val ADDRESS_PREFIX = "Адрес:"
+        private const val MAX_FACTS = 4
+        private const val MIN_REMOTE_TEXT_LENGTH = 50
     }
 }

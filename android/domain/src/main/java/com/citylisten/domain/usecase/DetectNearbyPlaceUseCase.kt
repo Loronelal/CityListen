@@ -11,9 +11,12 @@ import com.citylisten.domain.result.DomainResult
 class DetectNearbyPlaceUseCase(
     private val placeRepository: PlaceRepository
 ) {
-    suspend operator fun invoke(point: GeoPoint): DomainResult<List<Place>> {
+    suspend operator fun invoke(
+        point: GeoPoint,
+        language: String = "ru"
+    ): DomainResult<List<Place>> {
         val places = try {
-            placeRepository.findNearby(point, RADIUS_METERS)
+            placeRepository.findNearby(point, RADIUS_METERS, language)
         } catch (e: Exception) {
             return DomainResult.Failure(
                 DomainError(DomainErrorType.NETWORK, "Не удалось найти объекты рядом", e)
@@ -21,7 +24,6 @@ class DetectNearbyPlaceUseCase(
         }
         val filtered = places
             .filter { it.type != PlaceType.UNKNOWN }
-            .sortedBy { point.distanceTo(it.location) }
             .take(MAX_PLACES)
         return DomainResult.Success(filtered)
     }

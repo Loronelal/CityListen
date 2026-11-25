@@ -13,18 +13,23 @@ class GenerateStoryUseCase(
     private val enrichPlaceUseCase: EnrichPlaceUseCase
 ) {
     suspend operator fun invoke(place: Place, language: String): DomainResult<Story> {
-        storyRepository.getCached(place.id, language)?.let {
-            return DomainResult.Success(it)
+        val cached = storyRepository.getCached(place.id, language)
+        // A cached LLM story is stable. A cached local fallback is not: retry
+        // the server so a previously offline place can get a proper story.
+        if (cached != null && !cached.isLocalFallback) {
+            return DomainResult.Success(cached)
         }
-        val enriched = enrichPlaceUseCase(place)
+        val enriched = enrichPlaceUseCase(place, language)
         val story = try {
             storyRepository.generate(enriched, language)
         } catch (e: DomainException) {
-            return DomainResult.Failure(e.error)
+            return cached?.let { DomainResult.Success(it) }
+                ?: DomainResult.Failure(e.error)
         } catch (e: Exception) {
-            return DomainResult.Failure(
-                DomainError(DomainErrorType.SERVER, "Не удалось сгенерировать рассказ", e)
-            )
+            return cached?.let { DomainResult.Success(it) }
+                ?: DomainResult.Failure(
+                    DomainError(DomainErrorType.SERVER, "Не удалось сгенерировать рассказ", e)
+                )
         }
         storyRepository.save(story)
         return DomainResult.Success(story)

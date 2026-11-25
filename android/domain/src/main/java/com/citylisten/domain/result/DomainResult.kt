@@ -19,5 +19,6 @@ enum class DomainErrorType {
 data class DomainError(
     val type: DomainErrorType,
     val message: String,
-    val cause: Throwable? = null
+    val cause: Throwable? = null,
+    val code: String? = null
 )

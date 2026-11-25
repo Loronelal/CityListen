@@ -16,5 +16,9 @@ data class StoryDto(
 @Serializable
 data class GenerateStoryRequest(
     val placeId: String,
-    val language: String
+    val language: String,
+    val placeName: String? = null,
+    val placeType: String? = null,
+    val address: String? = null,
+    val facts: List<String> = emptyList()
 )

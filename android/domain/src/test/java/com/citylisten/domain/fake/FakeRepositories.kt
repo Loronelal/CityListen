@@ -90,12 +90,16 @@ class FakePlaceRepository(
     var throwOnFind: Boolean = false,
     var throwOnEnrich: Boolean = false
 ) : PlaceRepository {
-    override suspend fun findNearby(point: GeoPoint, radiusMeters: Int): List<Place> {
+    override suspend fun findNearby(
+        point: GeoPoint,
+        radiusMeters: Int,
+        language: String
+    ): List<Place> {
         if (throwOnFind) throw RuntimeException("Network error")
         return nearbyPlaces
     }
 
-    override suspend fun enrich(place: Place): Place {
+    override suspend fun enrich(place: Place, language: String): Place {
         if (throwOnEnrich) throw RuntimeException("Enrich error")
         return place.copy(facts = listOf())
     }
@@ -133,14 +137,32 @@ open class FakeStoryRepository(
 
 class FakeTtsRepository : TtsRepository {
     var spokenText: String? = null
+    var spokenLanguage: String? = null
+    var pauseCalls = 0
+    var resumeCalls = 0
+    var stopCalls = 0
+    val state = MutableStateFlow(TtsState.IDLE)
 
     override suspend fun speak(text: String, language: String) {
         spokenText = text
+        spokenLanguage = language
+        state.value = TtsState.SPEAKING
     }
 
-    override fun pause() {}
-    override fun resume() {}
-    override fun stop() {}
+    override fun pause() {
+        pauseCalls++
+        state.value = TtsState.PAUSED
+    }
 
-    override fun observeState(): Flow<TtsState> = flowOf(TtsState.IDLE)
+    override fun resume() {
+        resumeCalls++
+        state.value = TtsState.SPEAKING
+    }
+
+    override fun stop() {
+        stopCalls++
+        state.value = TtsState.IDLE
+    }
+
+    override fun observeState(): Flow<TtsState> = state
 }

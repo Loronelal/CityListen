@@ -2,13 +2,24 @@ package com.citylisten.presentation.walk
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.citylisten.domain.model.Address
+import com.citylisten.domain.model.Fact
+import com.citylisten.domain.model.FactSource
 import com.citylisten.domain.model.GeoPoint
+import com.citylisten.domain.model.Place
+import com.citylisten.domain.model.PlaceType
+import com.citylisten.domain.repository.TtsState
+import com.citylisten.domain.result.DomainError
+import com.citylisten.domain.result.DomainErrorType
 import com.citylisten.domain.result.DomainResult
 import com.citylisten.domain.result.LocationUnavailableException
+import com.citylisten.domain.usecase.DetectNearbyPlaceUseCase
+import com.citylisten.domain.usecase.GenerateStoryUseCase
 import com.citylisten.domain.usecase.GetAddressUseCase
 import com.citylisten.domain.usecase.GetLastStoryUseCase
 import com.citylisten.domain.usecase.ObserveLanguageUseCase
 import com.citylisten.domain.usecase.ObserveLocationConsentUseCase
+import com.citylisten.domain.usecase.SpeakStoryUseCase
 import com.citylisten.domain.usecase.StartWalkUseCase
 import com.citylisten.presentation.ui.toUiError
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,16 +48,26 @@ class WalkViewModel @Inject constructor(
     private val observeLocationConsent: ObserveLocationConsentUseCase,
     private val startWalkUseCase: StartWalkUseCase,
     private val getAddress: GetAddressUseCase,
+    private val detectNearbyPlace: DetectNearbyPlaceUseCase,
+    private val generateStory: GenerateStoryUseCase,
+    private val speakStoryUseCase: SpeakStoryUseCase,
     observeLanguage: ObserveLanguageUseCase
 ) : ViewModel() {
 
     private val retryTrigger = MutableStateFlow(0)
     private val _locationState = MutableStateFlow(WalkLocationUiState())
     private val _addressState = MutableStateFlow<WalkAddressUiState>(WalkAddressUiState.Idle)
+    private val _placeState = MutableStateFlow<WalkPlaceUiState>(WalkPlaceUiState.Idle)
     private var locationJob: Job? = null
     private var addressJob: Job? = null
+    private var placeJob: Job? = null
+    private var storyJob: Job? = null
     private var lastRequestedPoint: GeoPoint? = null
+    private var lastDetectedPoint: GeoPoint? = null
     private var pendingPoint: GeoPoint? = null
+    private var pendingAddressFallbackPoint: GeoPoint? = null
+    private var lastPlaceId: String? = null
+    private var lastAutoPlayedPlaceId: String? = null
     private var language: String = DEFAULT_LANGUAGE
 
     init {
@@ -80,6 +101,31 @@ class WalkViewModel @Inject constructor(
 
     val addressState: StateFlow<WalkAddressUiState> = _addressState.asStateFlow()
 
+    val placeState: StateFlow<WalkPlaceUiState> = _placeState.asStateFlow()
+
+    val narrationState: StateFlow<TtsState> = speakStoryUseCase.observeState()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = TtsState.IDLE
+        )
+
+    fun playStory() {
+        val story = when (val placeState = _placeState.value) {
+            is WalkPlaceUiState.Ready -> placeState.story
+            else -> (uiState.value as? WalkUiState.Content)?.story
+        } ?: return
+        viewModelScope.launch {
+            speakStoryUseCase(story)
+        }
+    }
+
+    fun pauseStory() = speakStoryUseCase.pause()
+
+    fun resumeStory() = speakStoryUseCase.resume()
+
+    fun stopStory() = speakStoryUseCase.stop()
+
     fun startWalk() {
         if (_locationState.value.isWalking) return
 
@@ -106,10 +152,27 @@ class WalkViewModel @Inject constructor(
         locationJob = null
         addressJob?.cancel()
         addressJob = null
+        placeJob?.cancel()
+        placeJob = null
+        storyJob?.cancel()
+        storyJob = null
         lastRequestedPoint = null
+        lastDetectedPoint = null
         pendingPoint = null
+        pendingAddressFallbackPoint = null
+        lastPlaceId = null
+        lastAutoPlayedPlaceId = null
         _addressState.value = WalkAddressUiState.Idle
+        _placeState.value = WalkPlaceUiState.Idle
         _locationState.value = WalkLocationUiState()
+        speakStoryUseCase.stop()
+    }
+
+    fun retryPlace() {
+        val point = _locationState.value.point ?: return
+        lastDetectedPoint = null
+        pendingAddressFallbackPoint = null
+        detectPlace(point)
     }
 
     private fun subscribeToLocation() {
@@ -134,6 +197,7 @@ class WalkViewModel @Inject constructor(
                         it.copy(point = point, error = null)
                     }
                     loadAddress(point)
+                    detectPlace(point)
                 }
         }
     }
@@ -151,12 +215,161 @@ class WalkViewModel @Inject constructor(
         addressJob = viewModelScope.launch {
             _addressState.value = WalkAddressUiState.Loading
             when (val result = getAddress(point, language)) {
-                is DomainResult.Success ->
+                is DomainResult.Success -> {
                     _addressState.value = WalkAddressUiState.Content(result.data)
+                    if (_placeState.value is WalkPlaceUiState.Empty) {
+                        pendingAddressFallbackPoint?.let { generateAddressPlace(it, result.data) }
+                    }
+                }
                 is DomainResult.Failure ->
                     _addressState.value = WalkAddressUiState.Error(result.error.toUiError())
             }
         }
+    }
+
+    private fun detectPlace(point: GeoPoint) {
+        val last = lastDetectedPoint
+        if (last != null && last.distanceTo(point) < PLACE_REFRESH_METERS) return
+        lastDetectedPoint = point
+        placeJob?.cancel()
+        placeJob = viewModelScope.launch {
+            _placeState.value = WalkPlaceUiState.Searching
+            when (val result = detectNearbyPlace(point, language)) {
+                is DomainResult.Success -> {
+                    val place = result.data.firstOrNull()
+                    if (place != null) {
+                        generatePlaceStory(place)
+                    } else {
+                        onNoPlaceFound(point)
+                    }
+                }
+                is DomainResult.Failure -> {
+                    val address = (_addressState.value as? WalkAddressUiState.Content)?.address
+                    if (address != null) {
+                        generateAddressPlace(point, address)
+                    } else {
+                        _placeState.value = WalkPlaceUiState.Error(result.error.toWalkError())
+                    }
+                }
+            }
+        }
+    }
+
+    private fun onNoPlaceFound(point: GeoPoint) {
+        _placeState.value = WalkPlaceUiState.Empty
+        val address = (_addressState.value as? WalkAddressUiState.Content)?.address
+        if (address != null) {
+            generateAddressPlace(point, address)
+        } else {
+            pendingAddressFallbackPoint = point
+        }
+    }
+
+    /**
+     * Last-resort place from the reverse-geocoded address. Nominatim often
+     * knows the nearest named OSM feature (a monument, a park, a museum), so we
+     * prefer it over a bare address: a named place makes a much better story.
+     */
+    private fun generateAddressPlace(point: GeoPoint, address: Address) {
+        pendingAddressFallbackPoint = null
+        val poiName = address.poiName?.takeIf { it.isNotBlank() }
+        val isPoi = poiName != null &&
+            !poiName.equals(address.road, ignoreCase = true) &&
+            !poiName.equals(address.city, ignoreCase = true)
+        val type = if (isPoi) address.poiType() else PlaceType.BUILDING
+        val name = if (isPoi) poiName else address.shortName
+        val id = if (isPoi) {
+            "nominatim:$poiName:${point.latitude},${point.longitude}"
+        } else {
+            "address:${address.shortName}"
+        }
+        val tags = buildMap {
+            address.road?.takeIf { it.isNotBlank() }?.let { put("addr:street", it) }
+            address.houseNumber?.takeIf { it.isNotBlank() }?.let { put("addr:housenumber", it) }
+            address.city?.takeIf { it.isNotBlank() }?.let { put("addr:city", it) }
+            address.district?.takeIf { it.isNotBlank() }?.let { put("addr:district", it) }
+            if (isPoi) {
+                when (type) {
+                    PlaceType.MONUMENT -> put("historic", "memorial")
+                    PlaceType.PARK -> put("leisure", "park")
+                    PlaceType.STREET -> put("highway", "residential")
+                    else -> put("tourism", "attraction")
+                }
+            }
+        }
+        val facts = buildList {
+            add(Fact("Адрес: ${address.shortName}", FactSource.OSM))
+            address.district?.takeIf { it.isNotBlank() }?.let {
+                add(Fact("Район: $it", FactSource.OSM))
+            }
+            if (!isPoi && address.displayName.isNotBlank()) {
+                add(Fact("Ориентир: ${address.displayName}", FactSource.OSM))
+            }
+        }
+        val place = Place(
+            id = id,
+            name = name,
+            type = type,
+            location = point,
+            facts = facts,
+            tags = tags
+        )
+        generatePlaceStory(place)
+    }
+
+    private fun Address.poiType(): PlaceType = when (poiKind) {
+        "historic" -> PlaceType.MONUMENT
+        "leisure" -> PlaceType.PARK
+        "shop" -> PlaceType.SHOP
+        "amenity" -> when {
+            poiName?.contains("кафе", ignoreCase = true) == true ||
+                poiName?.contains("ресторан", ignoreCase = true) == true -> PlaceType.CAFE
+            else -> PlaceType.BUILDING
+        }
+        else -> PlaceType.BUILDING
+    }
+
+    private fun generatePlaceStory(place: Place) {
+        if (place.id == lastPlaceId && _placeState.value is WalkPlaceUiState.Ready) return
+
+        val contextualPlace = place.withAddressContext()
+        lastPlaceId = place.id
+        pendingAddressFallbackPoint = null
+        _placeState.value = WalkPlaceUiState.Generating(place)
+        storyJob?.cancel()
+        storyJob = viewModelScope.launch {
+            when (val result = generateStory(contextualPlace, language)) {
+                is DomainResult.Success -> {
+                    _placeState.value = WalkPlaceUiState.Ready(place, result.data)
+                    if (lastAutoPlayedPlaceId != place.id) {
+                        lastAutoPlayedPlaceId = place.id
+                        speakStoryUseCase(result.data)
+                    }
+                }
+                is DomainResult.Failure -> {
+                    _placeState.value = WalkPlaceUiState.Error(result.error.toWalkError())
+                }
+            }
+        }
+    }
+
+    private fun Place.withAddressContext(): Place {
+        val address = (_addressState.value as? WalkAddressUiState.Content)?.address
+            ?: return this
+        val extraTags = buildMap {
+            if (!tags.containsKey("addr:city")) {
+                address.city?.takeIf { it.isNotBlank() }?.let { put("addr:city", it) }
+            }
+            if (!tags.containsKey("addr:district")) {
+                address.district?.takeIf { it.isNotBlank() }?.let { put("addr:district", it) }
+            }
+        }
+        val extraFacts = if (facts.any { it.text.startsWith("Адрес:") }) {
+            emptyList()
+        } else {
+            listOf(Fact("Рядом: ${address.shortName}", FactSource.OSM))
+        }
+        return copy(tags = tags + extraTags, facts = facts + extraFacts)
     }
 
     fun retryAddress() {
@@ -174,6 +387,13 @@ class WalkViewModel @Inject constructor(
         else -> WalkError.UNKNOWN
     }
 
+    private fun DomainError.toWalkError(): WalkError = when (type) {
+        DomainErrorType.NETWORK -> WalkError.NETWORK
+        DomainErrorType.TIMEOUT -> WalkError.TIMEOUT
+        DomainErrorType.SERVER -> WalkError.SERVER
+        else -> WalkError.UNKNOWN
+    }
+
     private fun Throwable.toLocationError(): WalkLocationError = when (this) {
         is SecurityException -> WalkLocationError.PERMISSION
         is LocationUnavailableException -> WalkLocationError.UNAVAILABLE
@@ -183,6 +403,7 @@ class WalkViewModel @Inject constructor(
     companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
         const val ADDRESS_REFRESH_METERS = 100.0
+        const val PLACE_REFRESH_METERS = 40.0
         private const val DEFAULT_LANGUAGE = "ru"
     }
 }

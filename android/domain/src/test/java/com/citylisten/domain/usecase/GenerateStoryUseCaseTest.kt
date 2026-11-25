@@ -34,6 +34,48 @@ class GenerateStoryUseCaseTest {
     }
 
     @Test
+    fun `retries the server when the cached story is a local fallback`() = runTest {
+        val cached = Story(
+            id = "local:p1:ru",
+            placeId = "p1",
+            title = "Title",
+            text = "Dry local text",
+            language = "ru",
+            createdAt = Instant.now(),
+            cached = true
+        )
+        val storyRepo = FakeStoryRepository(cached = cached)
+        val useCase = GenerateStoryUseCase(storyRepo, EnrichPlaceUseCase(FakePlaceRepository()))
+
+        val result = useCase(place, "ru")
+
+        assertTrue(result is DomainResult.Success)
+        assertEquals("story_p1", (result as DomainResult.Success).data.id)
+        assertEquals(1, storyRepo.savedStories.size)
+    }
+
+    @Test
+    fun `keeps a local cached story when the server still fails`() = runTest {
+        val cached = Story(
+            id = "local:p1:ru",
+            placeId = "p1",
+            title = "Title",
+            text = "Dry local text",
+            language = "ru",
+            createdAt = Instant.now(),
+            cached = true
+        )
+        val storyRepo = FakeStoryRepository(cached = cached, generateThrows = true)
+        val useCase = GenerateStoryUseCase(storyRepo, EnrichPlaceUseCase(FakePlaceRepository()))
+
+        val result = useCase(place, "ru")
+
+        assertTrue(result is DomainResult.Success)
+        assertEquals("local:p1:ru", (result as DomainResult.Success).data.id)
+        assertTrue(storyRepo.savedStories.isEmpty())
+    }
+
+    @Test
     fun `generates and saves new story when cache is empty`() = runTest {
         val storyRepo = FakeStoryRepository(cached = null)
         val useCase = GenerateStoryUseCase(storyRepo, EnrichPlaceUseCase(FakePlaceRepository()))

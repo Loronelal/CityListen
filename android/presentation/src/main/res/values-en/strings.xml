@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_walk">Walk</string>
+    <string name="nav_history">History</string>
+    <string name="nav_map">Map</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="walk_loading">Loading stories…</string>
+    <string name="walk_empty_title">Listen to the city</string>
+    <string name="walk_empty_subtitle">The app will tell you about the places around you while you walk</string>
+    <string name="walk_start">Start walk</string>
+    <string name="walk_stop">Stop walk</string>
+    <string name="walk_nearby_label">You are here</string>
+    <string name="walk_place_searching">Looking for a place nearby…</string>
+    <string name="walk_place_generating">Preparing a story about %1$s…</string>
+    <string name="walk_place_empty_title">No known places nearby yet</string>
+    <string name="walk_place_empty_message">Keep walking — a story will appear as you get closer.</string>
+    <string name="walk_place_error_title">Could not find a place</string>
+    <string name="walk_location_permission_error">No permission. Open settings and allow access.</string>
+    <string name="walk_location_unavailable">Location is unavailable on this device or turned off. Check your settings.</string>
+    <string name="walk_address_title">Address</string>
+    <string name="walk_address_loading">Finding the address…</string>
+    <string name="walk_last_story">Latest story</string>
+    <string name="walk_offline_badge">Offline</string>
+    <string name="walk_consent_disabled">Location access is off. Turn it on to hear stories.</string>
+    <string name="walk_error_title">Something went wrong</string>
+    <string name="walk_error_network">No internet connection. Check your network and try again.</string>
+    <string name="walk_error_timeout">The server did not respond in time. Try again.</string>
+    <string name="walk_error_server">The server is not responding. Try again later.</string>
+    <string name="walk_error_unknown">Could not load the data.</string>
+    <string name="walk_retry">Retry</string>
+
+    <string name="action_back">Back</string>
+    <string name="action_retry">Retry</string>
+    <string name="error_network">No internet connection.</string>
+    <string name="error_timeout">The server did not respond in time.</string>
+    <string name="error_server">The server is not responding.</string>
+    <string name="error_unknown">Could not load the data.</string>
+
+    <string name="history_title">History</string>
+    <string name="history_loading">Loading history…</string>
+    <string name="history_empty_title">Nothing listened yet</string>
+    <string name="history_empty_message">Start a walk and stories will appear here</string>
+    <string name="history_today">Today</string>
+    <string name="history_yesterday">Yesterday</string>
+    <string name="history_from_cache">From cache</string>
+    <string name="history_error_banner">No connection</string>
+
+    <string name="map_title">Map</string>
+    <string name="map_label">map</string>
+    <string name="map_loading">Loading the map…</string>
+    <string name="map_empty_title">No places nearby yet</string>
+    <string name="map_empty_message">Keep walking — stories will appear as you get closer to a place.</string>
+    <string name="map_refresh">Refresh</string>
+    <string name="map_error_banner">Map is unavailable</string>
+    <string name="map_error_title">No network</string>
+    <string name="map_error_message">Check your internet connection</string>
+    <string name="map_saved">saved</string>
+
+    <string name="story_title">Story</string>
+    <string name="story_loading">Loading the story…</string>
+    <string name="story_not_found_title">Story not found</string>
+    <string name="story_not_found_message">It may have been removed from history.</string>
+    <string name="story_action_listen">Listen</string>
+    <string name="story_action_pause">Pause</string>
+    <string name="story_action_resume">Resume</string>
+    <string name="story_action_stop">Stop</string>
+    <string name="story_show_text">Read the text</string>
+    <string name="story_hide_text">Hide the text</string>
+    <string name="story_narration_error">Could not narrate the story</string>
+
+    <string name="settings_title">Settings</string>
+    <string name="onboarding_brand">CityListen</string>
+    <string name="onboarding_title">Listen to the city</string>
+    <string name="onboarding_subtitle">The app will tell you about the places around you while you walk</string>
+    <string name="onboarding_start">Start walk</string>
+
+    <string name="permission_title">Location access needed</string>
+    <string name="permission_message">The app detects where you are and tells you about nearby places. A walk cannot start without location.</string>
+    <string name="permission_rationale_title">Why this is needed</string>
+    <string name="permission_rationale">Coordinates are used only during a walk: they help the app find nearby places. You can turn access off at any time in your phone settings.</string>
+    <string name="permission_allow">Allow</string>
+    <string name="permission_not_now">Not now</string>
+    <string name="permission_denied_banner">Location access denied</string>
+    <string name="permission_denied_title">Location is off</string>
+    <string name="permission_denied_message">Allow location access in your phone settings to hear stories about nearby places.</string>
+    <string name="permission_denied_permanent_title">Access blocked</string>
+    <string name="permission_denied_permanent_message">You denied the request permanently. Allow location in the app settings.</string>
+    <string name="permission_retry">Allow again</string>
+    <string name="permission_open_settings">Open settings</string>
+
+    <string name="settings_profile">Profile</string>
+    <string name="settings_guest">Guest</string>
+    <string name="settings_profile_subtitle">Local profile</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_language_ru">Russian</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">Auto</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_location">Location</string>
+    <string name="settings_location_on">On</string>
+    <string name="settings_location_off">Off</string>
+    <string name="settings_about">About</string>
+    <string name="settings_version">Version</string>
+
+    <string name="profile_title">Profile</string>
+    <string name="profile_guest_title">Guest profile</string>
+    <string name="profile_guest_message">No account required — your history is stored on the device.</string>
+    <string name="profile_name_label">What should we call you?</string>
+    <string name="profile_name_hint">2 to 40 characters</string>
+    <string name="profile_error_empty">Enter a name</string>
+    <string name="profile_error_too_short">The name must contain at least 2 characters</string>
+    <string name="profile_error_too_long">The name must contain at most 40 characters</string>
+    <string name="profile_error_invalid">The name may contain letters, digits, spaces, hyphens and apostrophes</string>
+    <string name="profile_save">Save</string>
+    <string name="profile_saved">Saved</string>
+
+    <string name="error_overlay_title">Something went wrong</string>
+    <string name="action_close">Close</string>
+    <string name="app_loading">Loading…</string>
+</resources>

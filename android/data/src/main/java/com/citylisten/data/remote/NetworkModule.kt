@@ -5,6 +5,8 @@ package com.citylisten.data.remote
 import com.citylisten.data.remote.api.AuthApi
 import com.citylisten.data.remote.api.CityListenApi
 import com.citylisten.data.remote.api.NominatimApi
+import com.citylisten.data.remote.api.OverpassApi
+import com.citylisten.data.remote.api.WikipediaApi
 import com.citylisten.data.remote.interceptor.AuthInterceptor
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
@@ -27,6 +29,7 @@ object NetworkModule {
     private const val NOMINATIM_BASE_URL = "https://nominatim.openstreetmap.org/"
     // Nominatim требует указывать идентифицирующий User-Agent.
     private const val NOMINATIM_USER_AGENT = "CityListen/1.0 (student project)"
+    private const val PLACES_USER_AGENT = "CityListen/1.0 (student project; contact: student@example.com)"
 
     @Provides @Singleton
     fun provideJson(): Json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -89,4 +92,38 @@ object NetworkModule {
             .build()
             .create(NominatimApi::class.java)
     }
+
+    @Provides @Singleton
+    fun provideOverpassApi(json: Json): OverpassApi {
+        return Retrofit.Builder()
+            .baseUrl("https://overpass-api.de/")
+            .client(placesClient(readTimeoutSeconds = 25))
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(OverpassApi::class.java)
+    }
+
+    @Provides @Singleton
+    fun provideWikipediaApi(json: Json): WikipediaApi {
+        return Retrofit.Builder()
+            .baseUrl("https://ru.wikipedia.org/")
+            .client(placesClient(readTimeoutSeconds = 15))
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(WikipediaApi::class.java)
+    }
+
+    private fun placesClient(readTimeoutSeconds: Long): OkHttpClient =
+        OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                chain.proceed(
+                    chain.request().newBuilder()
+                        .header("User-Agent", PLACES_USER_AGENT)
+                        .build()
+                )
+            }
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(readTimeoutSeconds, TimeUnit.SECONDS)
+            .writeTimeout(12, TimeUnit.SECONDS)
+            .build()
 }

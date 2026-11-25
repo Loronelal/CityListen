@@ -14,22 +14,36 @@ class DisplayNameValidator @Inject constructor() {
     fun validate(rawName: String): DomainResult<String> {
         val name = rawName.trim().replace(MULTIPLE_SPACES_REGEX, " ")
         return when {
-            name.isEmpty() -> invalid("Введите имя")
+            name.isEmpty() -> invalid(
+                DisplayNameValidationError.EMPTY,
+                "Введите имя"
+            )
             name.length < MIN_LENGTH -> invalid(
+                DisplayNameValidationError.TOO_SHORT,
                 "Имя должно содержать не меньше $MIN_LENGTH символов"
             )
             name.length > MAX_LENGTH -> invalid(
+                DisplayNameValidationError.TOO_LONG,
                 "Имя должно содержать не больше $MAX_LENGTH символов"
             )
             !NAME_REGEX.matches(name) -> invalid(
+                DisplayNameValidationError.INVALID_CHARACTERS,
                 "Имя может содержать буквы, цифры, пробелы, дефис и апостроф"
             )
             else -> DomainResult.Success(name)
         }
     }
 
-    private fun invalid(message: String): DomainResult.Failure =
-        DomainResult.Failure(DomainError(DomainErrorType.INVALID_INPUT, message))
+    private fun invalid(
+        code: DisplayNameValidationError,
+        message: String
+    ): DomainResult.Failure = DomainResult.Failure(
+        DomainError(
+            type = DomainErrorType.INVALID_INPUT,
+            message = message,
+            code = code.name
+        )
+    )
 
     companion object {
         const val MIN_LENGTH = 2

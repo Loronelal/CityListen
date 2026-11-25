@@ -2,15 +2,17 @@ package com.citylisten.domain.usecase
 
 import com.citylisten.domain.model.Story
 import com.citylisten.domain.repository.TtsRepository
+import com.citylisten.domain.repository.TtsState
 import com.citylisten.domain.result.DomainError
 import com.citylisten.domain.result.DomainErrorType
 import com.citylisten.domain.result.DomainResult
+import kotlinx.coroutines.flow.Flow
 
 class SpeakStoryUseCase(
     private val ttsRepository: TtsRepository,
     private val clock: () -> Long = System::currentTimeMillis
 ) {
-    private var lastSpokenAt: Long = 0L
+    private var lastSpokenAt: Long = -MIN_INTERVAL_MS
 
     suspend operator fun invoke(story: Story): DomainResult<Unit> {
         if (story.text.length < MIN_TEXT_LENGTH) {
@@ -34,6 +36,14 @@ class SpeakStoryUseCase(
         lastSpokenAt = now
         return DomainResult.Success(Unit)
     }
+
+    fun pause() = ttsRepository.pause()
+
+    fun resume() = ttsRepository.resume()
+
+    fun stop() = ttsRepository.stop()
+
+    fun observeState(): Flow<TtsState> = ttsRepository.observeState()
 
     companion object {
         const val MIN_TEXT_LENGTH = 50

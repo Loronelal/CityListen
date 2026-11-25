@@ -2,18 +2,25 @@ package com.citylisten.presentation.history
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -33,7 +40,6 @@ import com.citylisten.presentation.ui.theme.CityListenTheme
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
 fun HistoryRoute(
@@ -71,37 +77,46 @@ fun HistoryScreen(
             onBack = onBack
         )
 
-        when (uiState) {
-            HistoryUiState.Loading -> LoadingState(
-                message = stringResource(R.string.history_loading),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            when (uiState) {
+                HistoryUiState.Loading -> LoadingState(
+                    message = stringResource(R.string.history_loading),
+                    modifier = Modifier.fillMaxSize()
+                )
 
-            HistoryUiState.Empty -> EmptyState(
-                emoji = "📜",
-                title = stringResource(R.string.history_empty_title),
-                message = stringResource(R.string.history_empty_message),
-                actionLabel = stringResource(R.string.walk_start),
-                onAction = onStartWalk,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            )
+                HistoryUiState.Empty -> EmptyState(
+                    icon = Icons.AutoMirrored.Filled.List,
+                    title = stringResource(R.string.history_empty_title),
+                    message = stringResource(R.string.history_empty_message),
+                    actionLabel = stringResource(R.string.walk_start),
+                    onAction = onStartWalk,
+                    modifier = Modifier
+                        .widthIn(max = CONTENT_MAX_WIDTH)
+                        .fillMaxSize()
+                )
 
-            is HistoryUiState.Content -> HistoryList(
-                days = uiState.days,
-                onOpenStory = onOpenStory,
-                modifier = Modifier.weight(1f)
-            )
+                is HistoryUiState.Content -> HistoryList(
+                    days = uiState.days,
+                    onOpenStory = onOpenStory,
+                    modifier = Modifier
+                        .widthIn(max = CONTENT_MAX_WIDTH)
+                        .fillMaxSize()
+                )
 
-            is HistoryUiState.Error -> ErrorContent(
-                state = uiState,
-                onRetry = onRetry,
-                onOpenStory = onOpenStory,
-                modifier = Modifier.weight(1f)
-            )
+                is HistoryUiState.Error -> ErrorContent(
+                    state = uiState,
+                    onRetry = onRetry,
+                    onOpenStory = onOpenStory,
+                    modifier = Modifier
+                        .widthIn(max = CONTENT_MAX_WIDTH)
+                        .fillMaxSize()
+                )
+            }
         }
     }
 }
@@ -179,14 +194,18 @@ private fun GroupLabel(text: String) {
 @Composable
 private fun dayLabel(date: LocalDate): String {
     val today = LocalDate.now()
+    val locale = LocalConfiguration.current.locales[0]
+    val formatter = remember(locale) {
+        DateTimeFormatter.ofPattern("d MMMM", locale)
+    }
     return when (date) {
         today -> stringResource(R.string.history_today)
         today.minusDays(1) -> stringResource(R.string.history_yesterday)
-        else -> date.format(historyDateFormatter)
+        else -> date.format(formatter)
     }
 }
 
-private val historyDateFormatter = DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault())
+private val CONTENT_MAX_WIDTH = 840.dp
 
 private val previewToday = Story(
     id = "today-1",

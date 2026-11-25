@@ -10,10 +10,12 @@
     <string name="walk_empty_subtitle">Приложение расскажет о местах вокруг, пока вы гуляете</string>
     <string name="walk_start">Начать прогулку</string>
     <string name="walk_stop">Остановить прогулку</string>
-    <string name="walk_map_placeholder">Карта</string>
-    <string name="walk_location_title">Геолокация</string>
-    <string name="walk_location_searching">Определяем координаты…</string>
-    <string name="walk_location_coordinates">%1$.5f, %2$.5f</string>
+    <string name="walk_nearby_label">Вы рядом</string>
+    <string name="walk_place_searching">Ищем место рядом…</string>
+    <string name="walk_place_generating">Готовим рассказ о «%1$s»…</string>
+    <string name="walk_place_empty_title">Рядом пока нет известных мест</string>
+    <string name="walk_place_empty_message">Идите дальше — рассказ появится, когда вы приблизитесь к месту.</string>
+    <string name="walk_place_error_title">Не удалось найти место</string>
     <string name="walk_location_permission_error">Нет разрешения. Откройте настройки и разрешите доступ.</string>
     <string name="walk_location_unavailable">Геолокация недоступна на этом устройстве или выключена. Проверьте настройки.</string>
     <string name="walk_address_title">Адрес</string>
@@ -59,6 +61,13 @@
     <string name="story_loading">Загружаем рассказ…</string>
     <string name="story_not_found_title">Рассказ не найден</string>
     <string name="story_not_found_message">Возможно, он был удалён из истории.</string>
+    <string name="story_action_listen">Слушать</string>
+    <string name="story_action_pause">Пауза</string>
+    <string name="story_action_resume">Продолжить</string>
+    <string name="story_action_stop">Стоп</string>
+    <string name="story_show_text">Читать текст</string>
+    <string name="story_hide_text">Свернуть текст</string>
+    <string name="story_narration_error">Не удалось озвучить рассказ</string>
 
     <string name="settings_title">Настройки</string>
     <string name="onboarding_brand">CityListen</string>
@@ -101,6 +110,10 @@
     <string name="profile_guest_message">Аккаунт не требуется — история хранится на устройстве.</string>
     <string name="profile_name_label">Как к вам обращаться?</string>
     <string name="profile_name_hint">От 2 до 40 символов</string>
+    <string name="profile_error_empty">Введите имя</string>
+    <string name="profile_error_too_short">Имя должно содержать не меньше 2 символов</string>
+    <string name="profile_error_too_long">Имя должно содержать не больше 40 символов</string>
+    <string name="profile_error_invalid">Имя может содержать буквы, цифры, пробелы, дефис и апостроф</string>
     <string name="profile_save">Сохранить</string>
     <string name="profile_saved">Сохранено</string>
 

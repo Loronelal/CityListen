@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -34,6 +37,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.citylisten.domain.validation.DisplayNameValidationError
 import com.citylisten.presentation.R
 import com.citylisten.presentation.components.ScreenHeader
 import com.citylisten.presentation.ui.theme.CityListenTheme
@@ -61,6 +65,8 @@ fun ProfileScreen(
     onSave: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val errorMessage = profileErrorMessage(uiState)
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -73,6 +79,8 @@ fun ProfileScreen(
 
         Column(
             modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .widthIn(max = CONTENT_MAX_WIDTH)
                 .fillMaxWidth()
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
@@ -122,7 +130,7 @@ fun ProfileScreen(
                 isError = uiState.error != null,
                 supportingText = {
                     Text(
-                        text = uiState.error
+                        text = errorMessage
                             ?: stringResource(R.string.profile_name_hint)
                     )
                 },
@@ -140,8 +148,12 @@ fun ProfileScreen(
                     !uiState.isSaving,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(14.dp)
+                    .heightIn(min = 52.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             ) {
                 Text(
                     text = stringResource(R.string.profile_save),
@@ -158,6 +170,24 @@ fun ProfileScreen(
                 )
             }
         }
+    }
+}
+
+private val CONTENT_MAX_WIDTH = 840.dp
+
+@Composable
+private fun profileErrorMessage(state: ProfileUiState): String? {
+    val fallback = state.error ?: return null
+    return when (state.errorCode) {
+        DisplayNameValidationError.EMPTY.name ->
+            stringResource(R.string.profile_error_empty)
+        DisplayNameValidationError.TOO_SHORT.name ->
+            stringResource(R.string.profile_error_too_short)
+        DisplayNameValidationError.TOO_LONG.name ->
+            stringResource(R.string.profile_error_too_long)
+        DisplayNameValidationError.INVALID_CHARACTERS.name ->
+            stringResource(R.string.profile_error_invalid)
+        else -> fallback
     }
 }
 
@@ -187,7 +217,8 @@ private fun ProfileErrorPreview() {
             uiState = ProfileUiState(
                 isLoading = false,
                 displayName = "А",
-                error = "Имя должно содержать не меньше 2 символов"
+                error = "Имя должно содержать не меньше 2 символов",
+                errorCode = DisplayNameValidationError.TOO_SHORT.name
             ),
             onBack = {},
             onNameChange = {},

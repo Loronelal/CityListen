@@ -6,7 +6,7 @@ import com.citylisten.domain.repository.PlaceRepository
 class EnrichPlaceUseCase(
     private val placeRepository: PlaceRepository
 ) {
-    suspend operator fun invoke(place: Place): Place =
-        runCatching { placeRepository.enrich(place) }
+    suspend operator fun invoke(place: Place, language: String = "ru"): Place =
+        runCatching { placeRepository.enrich(place, language) }
             .getOrElse { place }
 }

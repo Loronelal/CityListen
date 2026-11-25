@@ -1,0 +1,68 @@
+package com.citylisten.data.remote.mapper
+
+import com.citylisten.data.remote.dto.OverpassElementDto
+import com.citylisten.domain.model.PlaceType
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlaceMapperTest {
+
+    @Test
+    fun `maps a named memorial with concrete facts`() {
+        val element = OverpassElementDto(
+            type = "node",
+            id = 1808680334,
+            lat = 56.3280567,
+            lon = 43.8553248,
+            tags = mapOf(
+                "historic" to "memorial",
+                "memorial" to "bust",
+                "memorial:subject" to "Юрий Алексеевич Гагарин",
+                "name" to "Ю. А. Гагарину"
+            )
+        )
+
+        val place = element.toPlace()
+
+        assertNotNull(place)
+        assertEquals("osm:node/1808680334", place!!.id)
+        assertEquals("Ю. А. Гагарину", place.name)
+        assertEquals(PlaceType.MONUMENT, place.type)
+        assertEquals(56.3280567, place.location.latitude, 0.0000001)
+        assertTrue(place.facts.any { it.text == "Вид памятника: бюст" })
+        assertTrue(place.facts.any { it.text == "Кому посвящён: Юрий Алексеевич Гагарин" })
+        assertEquals(0, place.priority())
+    }
+
+    @Test
+    fun `ignores unnamed elements`() {
+        val element = OverpassElementDto(
+            type = "node",
+            id = 1,
+            lat = 56.0,
+            lon = 43.0,
+            tags = mapOf("historic" to "memorial")
+        )
+
+        assertNull(element.toPlace())
+    }
+
+    @Test
+    fun `uses center coordinates for ways`() {
+        val element = OverpassElementDto(
+            type = "way",
+            id = 42,
+            center = com.citylisten.data.remote.dto.OverpassCenterDto(56.3, 43.9),
+            tags = mapOf("leisure" to "park", "name" to "Парк")
+        )
+
+        val place = element.toPlace()
+
+        assertNotNull(place)
+        assertEquals(PlaceType.PARK, place!!.type)
+        assertEquals(56.3, place.location.latitude, 0.0000001)
+    }
+}

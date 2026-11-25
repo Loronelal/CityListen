@@ -3,20 +3,27 @@ package com.citylisten.presentation.walk
 import app.cash.turbine.test
 import com.citylisten.domain.model.GeoPoint
 import com.citylisten.domain.model.Place
+import com.citylisten.domain.model.PlaceType
 import com.citylisten.domain.model.Story
 import com.citylisten.domain.repository.StoryRepository
 import com.citylisten.domain.result.DomainError
 import com.citylisten.domain.result.DomainErrorType
 import com.citylisten.domain.result.DomainResult
+import com.citylisten.domain.usecase.DetectNearbyPlaceUseCase
+import com.citylisten.domain.usecase.EnrichPlaceUseCase
+import com.citylisten.domain.usecase.GenerateStoryUseCase
 import com.citylisten.domain.usecase.GetAddressUseCase
 import com.citylisten.domain.usecase.GetLastStoryUseCase
 import com.citylisten.domain.usecase.ObserveLanguageUseCase
 import com.citylisten.domain.usecase.ObserveLocationConsentUseCase
+import com.citylisten.domain.usecase.SpeakStoryUseCase
 import com.citylisten.domain.usecase.StartWalkUseCase
 import com.citylisten.presentation.MainDispatcherRule
 import com.citylisten.presentation.testing.FakeAddressRepository
 import com.citylisten.presentation.testing.FakeLocationRepository
+import com.citylisten.presentation.testing.FakePlaceRepository
 import com.citylisten.presentation.testing.FakeSettingsRepository
+import com.citylisten.presentation.testing.FakeTtsRepository
 import com.citylisten.presentation.ui.UiError
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -349,11 +356,146 @@ class WalkViewModelTest {
         viewModel.stopWalk()
     }
 
+    @Test
+    fun `play story narrates the current story`() = runTest {
+        val tts = FakeTtsRepository()
+        val story = story(id = "narration")
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(history = MutableStateFlow(listOf(story))),
+            ttsRepository = tts
+        )
+
+        viewModel.uiState.test {
+            var state = awaitItem()
+            while (state is WalkUiState.Loading) {
+                state = awaitItem()
+            }
+            viewModel.playStory()
+            advanceUntilIdle()
+
+            assertEquals(story.text, tts.spokenText)
+            assertEquals("ru", tts.spokenLanguage)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `narration controls delegate to tts`() = runTest {
+        val tts = FakeTtsRepository()
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(),
+            ttsRepository = tts
+        )
+
+        viewModel.pauseStory()
+        viewModel.resumeStory()
+        viewModel.stopStory()
+
+        assertEquals(1, tts.pauseCalls)
+        assertEquals(1, tts.resumeCalls)
+        assertEquals(1, tts.stopCalls)
+    }
+
+    @Test
+    fun `stop walk stops narration`() = runTest {
+        val tts = FakeTtsRepository()
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(),
+            ttsRepository = tts
+        )
+
+        viewModel.startWalk()
+        runCurrent()
+        viewModel.stopWalk()
+
+        assertEquals(1, tts.stopCalls)
+    }
+
+    @Test
+    fun `nearby place is generated and auto narrated`() = runTest {
+        val tts = FakeTtsRepository()
+        val point = GeoPoint(55.75, 37.61)
+        val place = Place(
+            id = "osm:node/1",
+            name = "Красная площадь",
+            type = PlaceType.PARK,
+            location = point
+        )
+        val locationRepository = FakeLocationRepository()
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(),
+            locationRepository = locationRepository,
+            placeRepository = FakePlaceRepository(nearbyPlaces = listOf(place)),
+            ttsRepository = tts
+        )
+
+        viewModel.startWalk()
+        runCurrent()
+        locationRepository.emit(point)
+        advanceUntilIdle()
+
+        val state = viewModel.placeState.value
+        assertTrue("state=$state", state is WalkPlaceUiState.Ready)
+        assertEquals(place.name, (state as WalkPlaceUiState.Ready).place.name)
+        assertEquals(place.id, state.story.placeId)
+        assertEquals(state.story.text, tts.spokenText)
+        assertEquals("ru", tts.spokenLanguage)
+        viewModel.stopWalk()
+    }
+
+    @Test
+    fun `address becomes a place when nothing is mapped nearby`() = runTest {
+        val point = GeoPoint(55.75, 37.61)
+        val locationRepository = FakeLocationRepository()
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(),
+            locationRepository = locationRepository,
+            placeRepository = FakePlaceRepository(nearbyPlaces = emptyList())
+        )
+
+        viewModel.startWalk()
+        runCurrent()
+        locationRepository.emit(point)
+        advanceUntilIdle()
+
+        val state = viewModel.placeState.value
+        assertTrue("state=$state", state is WalkPlaceUiState.Ready)
+        assertEquals(
+            FakeAddressRepository.ADDRESS.shortName,
+            (state as WalkPlaceUiState.Ready).place.name
+        )
+        viewModel.stopWalk()
+    }
+
+    @Test
+    fun `stop walk clears place state`() = runTest {
+        val point = GeoPoint(55.75, 37.61)
+        val place = Place("osm:node/1", "Парк", PlaceType.PARK, point)
+        val locationRepository = FakeLocationRepository()
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(),
+            locationRepository = locationRepository,
+            placeRepository = FakePlaceRepository(nearbyPlaces = listOf(place))
+        )
+
+        viewModel.startWalk()
+        runCurrent()
+        locationRepository.emit(point)
+        advanceUntilIdle()
+        assertTrue(viewModel.placeState.value is WalkPlaceUiState.Ready)
+
+        viewModel.stopWalk()
+
+        assertEquals(WalkPlaceUiState.Idle, viewModel.placeState.value)
+    }
+
     private fun createViewModel(
         repository: FakeStoryRepository,
         consent: Boolean = true,
         locationRepository: FakeLocationRepository = FakeLocationRepository(),
-        addressRepository: FakeAddressRepository = FakeAddressRepository()
+        addressRepository: FakeAddressRepository = FakeAddressRepository(),
+        placeRepository: FakePlaceRepository = FakePlaceRepository(),
+        ttsRepository: FakeTtsRepository = FakeTtsRepository()
     ): WalkViewModel {
         val settingsRepository = FakeSettingsRepository(consent = consent)
         return WalkViewModel(
@@ -361,6 +503,12 @@ class WalkViewModelTest {
             observeLocationConsent = ObserveLocationConsentUseCase(settingsRepository),
             startWalkUseCase = StartWalkUseCase(locationRepository, settingsRepository),
             getAddress = GetAddressUseCase(addressRepository),
+            detectNearbyPlace = DetectNearbyPlaceUseCase(placeRepository),
+            generateStory = GenerateStoryUseCase(
+                repository,
+                EnrichPlaceUseCase(placeRepository)
+            ),
+            speakStoryUseCase = SpeakStoryUseCase(ttsRepository),
             observeLanguage = ObserveLanguageUseCase(settingsRepository)
         )
     }
@@ -372,7 +520,7 @@ class WalkViewModelTest {
         id = id,
         placeId = "place-$id",
         title = "Рассказ $id",
-        text = "Текст рассказа $id",
+        text = "Текст рассказа $id. ".repeat(4),
         language = "ru",
         createdAt = Instant.parse(createdAt),
         cached = true
@@ -383,8 +531,14 @@ private class FakeStoryRepository(
     var history: Flow<List<Story>> = MutableStateFlow(emptyList())
 ) : StoryRepository {
 
-    override suspend fun generate(place: Place, language: String): Story =
-        error("generate() не используется в тестах главного экрана")
+    override suspend fun generate(place: Place, language: String): Story = Story(
+        id = "story_${place.id}",
+        placeId = place.id,
+        title = place.name ?: "Рассказ",
+        text = "Это достаточно длинный текст рассказа для проверки озвучки места.",
+        language = language,
+        createdAt = Instant.now()
+    )
 
     override suspend fun save(story: Story) = Unit
 

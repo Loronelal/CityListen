@@ -10,4 +10,15 @@ data class Story(
     val language: String,
     val createdAt: Instant,
     val cached: Boolean = false
-)
+) {
+    /**
+     * Stories composed on the device are only a fallback. When the LLM is
+     * available again, a cached fallback must not hide a fresh story.
+     */
+    val isLocalFallback: Boolean
+        get() = id.startsWith(LOCAL_ID_PREFIX)
+
+    companion object {
+        const val LOCAL_ID_PREFIX = "local:"
+    }
+}

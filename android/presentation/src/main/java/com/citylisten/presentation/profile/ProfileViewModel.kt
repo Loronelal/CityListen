@@ -44,6 +44,7 @@ class ProfileViewModel @Inject constructor(
             it.copy(
                 displayName = name,
                 error = null,
+                errorCode = null,
                 isSaved = false
             )
         }
@@ -56,6 +57,7 @@ class ProfileViewModel @Inject constructor(
                 it.copy(
                     isSaving = true,
                     error = null,
+                    errorCode = null,
                     isSaved = false
                 )
             }
@@ -74,7 +76,8 @@ class ProfileViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isSaving = false,
-                            error = result.error.message
+                            error = result.error.message,
+                            errorCode = result.error.code
                         )
                     }
                 }

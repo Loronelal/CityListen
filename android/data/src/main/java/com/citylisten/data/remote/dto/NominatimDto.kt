@@ -18,5 +18,13 @@ data class NominatimAddressDto(
     val city: String? = null,
     val town: String? = null,
     val village: String? = null,
-    val municipality: String? = null
+    val municipality: String? = null,
+    val suburb: String? = null,
+    @SerialName("city_district") val cityDistrict: String? = null,
+    val historic: String? = null,
+    val tourism: String? = null,
+    val leisure: String? = null,
+    val amenity: String? = null,
+    val shop: String? = null,
+    val office: String? = null
 )

@@ -9,11 +9,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -25,6 +30,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -38,7 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -100,7 +108,10 @@ fun SettingsScreen(
         )
 
         LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .widthIn(max = CONTENT_MAX_WIDTH)
+                .fillMaxWidth()
+                .align(Alignment.CenterHorizontally),
             contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
@@ -117,47 +128,23 @@ fun SettingsScreen(
 
             item {
                 SettingsSection(title = stringResource(R.string.settings_language)) {
-                    SingleChoiceSegmentedButtonRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp)
-                    ) {
-                        languageOptions.forEachIndexed { index, option ->
-                            SegmentedButton(
-                                selected = uiState.language == option.code,
-                                onClick = { onLanguageChange(option.code) },
-                                shape = SegmentedButtonDefaults.itemShape(
-                                    index = index,
-                                    count = languageOptions.size
-                                )
-                            ) {
-                                Text(text = stringResource(option.labelRes))
-                            }
-                        }
-                    }
+                    SettingsChoiceGroup(
+                        options = languageOptions,
+                        selected = { uiState.language == it.code },
+                        label = { stringResource(it.labelRes) },
+                        onSelect = { onLanguageChange(it.code) }
+                    )
                 }
             }
 
             item {
                 SettingsSection(title = stringResource(R.string.settings_theme)) {
-                    SingleChoiceSegmentedButtonRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp)
-                    ) {
-                        themeOptions.forEachIndexed { index, option ->
-                            SegmentedButton(
-                                selected = uiState.themeMode == option.mode,
-                                onClick = { onThemeChange(option.mode) },
-                                shape = SegmentedButtonDefaults.itemShape(
-                                    index = index,
-                                    count = themeOptions.size
-                                )
-                            ) {
-                                Text(text = stringResource(option.labelRes))
-                            }
-                        }
-                    }
+                    SettingsChoiceGroup(
+                        options = themeOptions,
+                        selected = { uiState.themeMode == it.mode },
+                        label = { stringResource(it.labelRes) },
+                        onSelect = { onThemeChange(it.mode) }
+                    )
                 }
             }
 
@@ -194,6 +181,63 @@ fun SettingsScreen(
                         subtitle = stringResource(R.string.settings_version),
                         trailing = appVersion
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun <T> SettingsChoiceGroup(
+    options: List<T>,
+    selected: (T) -> Boolean,
+    label: @Composable (T) -> String,
+    onSelect: (T) -> Unit
+) {
+    if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
+        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+            options.forEach { option ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(
+                            selected = selected(option),
+                            onClick = { onSelect(option) },
+                            role = Role.RadioButton
+                        )
+                        .heightIn(min = 56.dp)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = selected(option),
+                        onClick = null
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = label(option),
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+                }
+            }
+        }
+    } else {
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp)
+        ) {
+            options.forEachIndexed { index, option ->
+                SegmentedButton(
+                    selected = selected(option),
+                    onClick = { onSelect(option) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = index,
+                        count = options.size
+                    )
+                ) {
+                    Text(text = label(option))
                 }
             }
         }
@@ -335,6 +379,9 @@ private fun SettingsRow(
         }
     }
 }
+
+private val CONTENT_MAX_WIDTH = 840.dp
+private const val LARGE_FONT_SCALE = 1.3f
 
 private data class LanguageOption(val code: String, val labelRes: Int)
 

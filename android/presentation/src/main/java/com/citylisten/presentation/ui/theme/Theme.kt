@@ -26,7 +26,7 @@ private val ParkColorScheme = lightColorScheme(
     onSurfaceVariant = OnSurfaceVariantLight,
     error = ErrorRedLight,
     errorContainer = ErrorContainerLight,
-    onErrorContainer = ErrorRedLight,
+    onErrorContainer = ErrorRedOnContainerLight,
     onError = SurfaceLight
 )
 

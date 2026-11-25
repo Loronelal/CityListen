@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -19,9 +20,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.citylisten.presentation.R
 import com.citylisten.presentation.ui.theme.CityListenTheme
 
 @Composable
@@ -63,22 +65,41 @@ fun StoryCard(
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
             )
             Spacer(modifier = Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Button(
                     onClick = {},
-                    modifier = Modifier.height(36.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text(if (isPlaying) "⏸ Пауза" else "▶ Слушать", fontSize = 12.sp)
+                    Text(
+                        text = stringResource(
+                            if (isPlaying) {
+                                R.string.story_action_pause
+                            } else {
+                                R.string.story_action_listen
+                            }
+                        ),
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
                 OutlinedButton(
                     onClick = {},
-                    modifier = Modifier.height(36.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     shape = RoundedCornerShape(10.dp)
                 ) {
-                    Text("⏹ Стоп", fontSize = 12.sp)
+                    Text(
+                        text = stringResource(R.string.story_action_stop),
+                        style = MaterialTheme.typography.labelMedium
+                    )
                 }
             }
         }

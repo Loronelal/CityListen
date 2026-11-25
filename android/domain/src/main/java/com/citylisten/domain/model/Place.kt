@@ -6,7 +6,8 @@ data class Place(
     val type: PlaceType,
     val location: GeoPoint,
     val facts: List<Fact> = emptyList(),
-    val source: DataSource = DataSource.OSM
+    val source: DataSource = DataSource.OSM,
+    val tags: Map<String, String> = emptyMap()
 )
 
 enum class PlaceType {

@@ -3,6 +3,7 @@ package com.citylisten.presentation.navigation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.citylisten.domain.model.ThemeMode
+import com.citylisten.domain.usecase.ObserveLanguageUseCase
 import com.citylisten.domain.usecase.ObserveOnboardingCompletedUseCase
 import com.citylisten.domain.usecase.ObserveThemeModeUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -16,7 +17,8 @@ import javax.inject.Inject
 @HiltViewModel
 class AppViewModel @Inject constructor(
     observeOnboardingCompleted: ObserveOnboardingCompletedUseCase,
-    observeThemeMode: ObserveThemeModeUseCase
+    observeThemeMode: ObserveThemeModeUseCase,
+    observeLanguage: ObserveLanguageUseCase
 ) : ViewModel() {
 
     val onboardingCompleted: StateFlow<Boolean?> = observeOnboardingCompleted()
@@ -36,7 +38,17 @@ class AppViewModel @Inject constructor(
             initialValue = ThemeMode.SYSTEM
         )
 
+    val language: StateFlow<String?> = observeLanguage()
+        .catch { emit(DEFAULT_LANGUAGE) }
+        .map<String, String?> { it }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            initialValue = null
+        )
+
     companion object {
+        const val DEFAULT_LANGUAGE = "ru"
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }
