@@ -5,6 +5,10 @@ compatibility_date = "2024-11-01"
 [vars]
 ENVIRONMENT = "production"
 
+# Workers AI: не зависит от внешних API-ключей, которые могут протухнуть.
+[ai]
+binding = "AI"
+
 # Оставляем KV для кеша ИИ
 [[kv_namespaces]]
 binding = "CACHE"

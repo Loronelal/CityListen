@@ -10,6 +10,7 @@ type Bindings = {
   JWT_SECRET: string
   CLOUDFLARE_ACCOUNT_ID: string
   CF_AIG_TOKEN: string
+  AI: Ai
   CACHE: KVNamespace
   DB: D1Database
 }
@@ -23,6 +24,150 @@ app.use('*', cors())
 
 const errorResponse = (code: string, message: string, status: number, details?: unknown) =>
   Response.json({ error: { code, message, details } }, { status })
+
+function systemPrompt(language: string): string {
+  if (language === 'en') {
+    return (
+      'You are a city audio guide writer. You write vividly, concretely and without ' +
+      'bureaucratic filler. Never invent facts that are not in the input. ' +
+      'Write only in English.'
+    )
+  }
+  return (
+    'Ты автор городского аудиогида. Пишешь живо, конкретно и без канцелярита. ' +
+    'Не выдумываешь факты, которых нет во входных данных. ' +
+    'Пиши только по-русски, без английских слов и латиницы.'
+  )
+}
+
+async function generateWithLlm(
+  env: Bindings,
+  prompt: string,
+  language: string
+): Promise<string> {
+  const errors: string[] = []
+  const system = systemPrompt(language)
+
+  if (env.AI) {
+    try {
+      const response = (await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: prompt },
+        ],
+        temperature: 0.55,
+        max_tokens: 700,
+      })) as { response?: string }
+      const text = response.response?.trim()
+      if (text) return text
+      errors.push('Workers AI returned empty text')
+    } catch (error: any) {
+      errors.push(`Workers AI failed: ${error.message}`)
+    }
+  }
+
+  if (env.GROQ_API_KEY) {
+    try {
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.GROQ_API_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: 'llama-3.3-70b-versatile',
+          messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: prompt },
+          ],
+          temperature: 0.55,
+          max_tokens: 600,
+        }),
+        signal: AbortSignal.timeout(20000),
+      })
+      if (response.ok) {
+        const data = (await response.json()) as any
+        const text = data.choices?.[0]?.message?.content?.trim()
+        if (text) return text
+        errors.push('Groq returned empty text')
+      } else {
+        errors.push(`Groq ${response.status}: ${await response.text()}`)
+      }
+    } catch (error: any) {
+      errors.push(`Groq fetch failed: ${error.message}`)
+    }
+  }
+
+  if (env.OPENROUTER_API_KEY) {
+    try {
+      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+          'Content-Type': 'application/json',
+          'HTTP-Referer': 'https://citylisten-api.citylisten.workers.dev',
+          'X-Title': 'CityListen',
+        },
+        body: JSON.stringify({
+          model: 'meta-llama/llama-3.3-70b-instruct:free',
+          messages: [
+            { role: 'system', content: system },
+            { role: 'user', content: prompt },
+          ],
+          temperature: 0.55,
+          max_tokens: 600,
+        }),
+        signal: AbortSignal.timeout(20000),
+      })
+      if (response.ok) {
+        const data = (await response.json()) as any
+        const text = data.choices?.[0]?.message?.content?.trim()
+        if (text) return text
+        errors.push('OpenRouter returned empty text')
+      } else {
+        errors.push(`OpenRouter ${response.status}: ${await response.text()}`)
+      }
+    } catch (error: any) {
+      errors.push(`OpenRouter fetch failed: ${error.message}`)
+    }
+  }
+
+  if (env.CLOUDFLARE_ACCOUNT_ID && env.CF_AIG_TOKEN) {
+    try {
+      const response = await fetch(
+        `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/ai/run/@cf/meta/llama-3.3-70b-instruct-fp8-fast`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${env.CF_AIG_TOKEN}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            messages: [
+              { role: 'system', content: system },
+              { role: 'user', content: prompt },
+            ],
+            temperature: 0.55,
+            max_tokens: 600,
+          }),
+          signal: AbortSignal.timeout(20000),
+        }
+      )
+      if (response.ok) {
+        const data = (await response.json()) as any
+        const text = data.result?.response?.trim()
+        if (text) return text
+        errors.push('Cloudflare AI returned empty text')
+      } else {
+        errors.push(`Cloudflare AI ${response.status}: ${await response.text()}`)
+      }
+    } catch (error: any) {
+      errors.push(`Cloudflare AI fetch failed: ${error.message}`)
+    }
+  }
+
+  throw new Error(errors.join('; ') || 'No LLM provider configured')
+}
 
 app.get('/health', (c) =>
   c.json({ status: 'ok', version: '1.0.0', timestamp: new Date().toISOString() })
@@ -75,6 +220,10 @@ app.use('/v1/*', async (c, next) => {
 const generateSchema = z.object({
   placeId: z.string().min(1),
   language: z.enum(['ru', 'en']),
+  placeName: z.string().max(200).optional(),
+  placeType: z.string().max(50).optional(),
+  address: z.string().max(300).optional(),
+  facts: z.array(z.string().max(1500)).max(4).optional(),
 })
 
 const historySchema = z.object({
@@ -93,58 +242,68 @@ app.post('/v1/stories', async (c) => {
   const parsed = generateSchema.safeParse(body)
 
   if (!parsed.success) return errorResponse('VALIDATION_ERROR', 'Invalid body', 400, parsed.error.flatten())
-  const { placeId, language } = parsed.data
+  const { placeId, language, placeName, placeType, address, facts } = parsed.data
 
-  const cacheKey = `story:${placeId}:${language}`
-  const cached = await c.env.CACHE.get(cacheKey, 'json')
-  
-  let text = cached ? (cached as any).text : ''
+  // v2: the prompt changed, so old cached texts must not shadow new stories.
+  const cacheKey = `story:v2:${placeId}:${language}`
+  const cached = await c.env.CACHE.get(cacheKey, 'json') as { text?: string; title?: string } | null
+
+  let text = cached?.text ?? ''
+  let title = cached?.title ?? placeName ??
+    (language === 'en' ? 'A story about this place' : 'Рассказ о месте')
   const storyId = `story_${crypto.randomUUID()}`
   const now = new Date().toISOString()
 
   if (!cached) {
-    const prompt = `Ты — краевед. Составь короткий (3–5 предложений) рассказ об объекте с id ${placeId} на языке ${language}.`
+    const context = [
+      placeName ? `${language === 'en' ? 'Name' : 'Название'}: ${placeName}` : null,
+      placeType ? `${language === 'en' ? 'Place type' : 'Тип места'}: ${placeType}` : null,
+      address ? `${language === 'en' ? 'Address' : 'Адрес'}: ${address}` : null,
+      facts?.length
+        ? `${language === 'en' ? 'Known facts' : 'Известные факты'}:\n` +
+          facts.map((fact) => `- ${fact}`).join('\n')
+        : null,
+    ].filter(Boolean).join('\n')
+
+    const prompt = language === 'en'
+      ? [
+          'You are a city audio guide writer. Write a story of exactly 4–5 sentences',
+          'in English about the place the listener is standing next to.',
+          'Write only in English.',
+          'Start with a concrete detail: a name, date, material or purpose that appears in the facts.',
+          'Do not start with "You are at..." and avoid generic phrases like "this place is part of the city\'s memory".',
+          'Show what makes this place interesting here and now.',
+          'Use only the facts below. If the facts are sparse, describe what is visible and the place\'s role in the city, without inventing dates or events.',
+          context ? `\n${context}` : '',
+        ].join(' ')
+      : [
+          'Ты — автор аудиопрогулки по городу. Напиши рассказ ровно из 4–5 предложений',
+          'о месте, рядом с которым стоит слушатель.',
+          'Пиши только по-русски, без английских слов и латиницы.',
+          'Начни с конкретной детали: имени, даты, материала, назначения — того, что есть в фактах.',
+          'Не начинай со слов «Вы находитесь у…» и не используй общие фразы вроде «это место — часть памяти города».',
+          'Покажи, чем это место интересно именно здесь и сейчас.',
+          'Опирайся только на факты ниже. Если фактов мало, опиши видимое место и его роль в городской среде, не выдумывая даты и события.',
+          context ? `\n${context}` : '',
+        ].join(' ')
+
     try {
-      // ИСПОЛЬЗУЕМ OPENROUTER (БЕСПЛАТНАЯ МОДЕЛЬ)
-      const llmRes = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${c.env.OPENROUTER_API_KEY}`,
-          'Content-Type': 'application/json',
-          'HTTP-Referer': 'https://citylisten-api.citylisten.workers.dev', // Требование OpenRouter
-          'X-Title': 'CityListen' // Требование OpenRouter
-        },
-        body: JSON.stringify({
-          model: 'openrouter/free',
-          messages: [{ role: 'user', content: prompt }],
-        }),
-      })
-
-      if (!llmRes.ok) {
-        const errText = await llmRes.text()
-        console.error('OpenRouter Error Details:', errText)
-        return errorResponse('UPSTREAM_ERROR', `LLM error: ${errText}`, 502)
-      }
-
-      const llmData = (await llmRes.json()) as any
-      text = llmData.choices?.[0]?.message?.content ?? ''
-
+      text = await generateWithLlm(c.env, prompt, language)
       if (!text) {
         return errorResponse('UPSTREAM_ERROR', 'LLM returned empty text', 502)
       }
-
-      await c.env.CACHE.put(cacheKey, JSON.stringify({ text }), { expirationTtl: 86400 })
+      await c.env.CACHE.put(cacheKey, JSON.stringify({ text, title }), { expirationTtl: 86400 })
     } catch (err: any) {
-      console.error('Fetch Error:', err)
-      return errorResponse('UPSTREAM_ERROR', `Fetch failed: ${err.message}`, 502)
+      console.error('LLM Error:', err)
+      return errorResponse('UPSTREAM_ERROR', `LLM error: ${err.message}`, 502)
     }
   }
 
   await c.env.DB.prepare(
     'INSERT INTO stories (id, user_id, place_id, title, text, language, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-  ).bind(storyId, user.sub, placeId, 'Рассказ о месте', text, language, now).run()
+  ).bind(storyId, user.sub, placeId, title, text, language, now).run()
 
-  return c.json({ id: storyId, placeId, title: 'Рассказ о месте', text, language, createdAt: now, cached: !!cached })
+  return c.json({ id: storyId, placeId, title, text, language, createdAt: now, cached: !!cached })
 })
 
 app.get('/v1/stories', async (c) => {
