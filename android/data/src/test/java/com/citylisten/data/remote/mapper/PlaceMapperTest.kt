@@ -38,6 +38,28 @@ class PlaceMapperTest {
     }
 
     @Test
+    fun `maps a college with its official name and type`() {
+        val element = OverpassElementDto(
+            type = "relation",
+            id = 8350277,
+            center = com.citylisten.data.remote.dto.OverpassCenterDto(56.3258753, 43.9479073),
+            tags = mapOf(
+                "amenity" to "college",
+                "name" to "Нижегородский Губернский колледж",
+                "official_name" to "ГБПОУ «Нижегородский Губернский колледж»",
+                "operator" to "ГБПОУ НГК"
+            )
+        )
+
+        val place = element.toPlace()
+
+        assertNotNull(place)
+        assertEquals(PlaceType.BUILDING, place!!.type)
+        assertTrue(place.facts.any { it.text == "Тип: колледж" })
+        assertTrue(place.facts.any { it.text.startsWith("Полное название:") })
+    }
+
+    @Test
     fun `ignores unnamed elements`() {
         val element = OverpassElementDto(
             type = "node",

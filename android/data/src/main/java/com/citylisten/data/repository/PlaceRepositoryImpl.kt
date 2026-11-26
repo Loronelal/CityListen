@@ -302,7 +302,8 @@ class PlaceRepositoryImpl @Inject constructor(
               nwr($around)["name"]["tourism"~"^(attraction|museum|monument|viewpoint|gallery|zoo|theme_park|artwork)$"];
               nwr($around)["name"]["historic"];
               nwr($around)["name"]["leisure"~"^(park|garden|nature_reserve)$"];
-              nwr($around)["name"]["amenity"~"^(place_of_worship|theatre|library|townhall|marketplace|university|hospital)$"];
+              nwr($around)["name"]["amenity"~"^(place_of_worship|theatre|library|townhall|marketplace|university|college|school|hospital)$"];
+              nwr($around)["name"]["building"~"^(college|university|school)$"];
               nwr($around)["name"]["building"]["wikidata"];
             );
             out center 60;

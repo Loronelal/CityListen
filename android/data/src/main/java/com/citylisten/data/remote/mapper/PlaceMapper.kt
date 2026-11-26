@@ -82,6 +82,15 @@ private fun Map<String, String>.toFacts(): List<Fact> = buildList {
     this@toFacts["description"]?.takeIf { it.isNotBlank() }?.let {
         add(Fact(it, FactSource.OSM))
     }
+    this@toFacts["amenity"]?.takeIf { it in EDUCATIONAL_AMENITIES }?.let {
+        add(Fact("Тип: ${it.toAmenityWord()}", FactSource.OSM))
+    }
+    this@toFacts["official_name"]?.takeIf { it.isNotBlank() }?.let {
+        add(Fact("Полное название: $it", FactSource.OSM))
+    }
+    this@toFacts["operator"]?.takeIf { it.isNotBlank() }?.let {
+        add(Fact("Организация: $it", FactSource.OSM))
+    }
     this@toFacts["memorial"]?.takeIf { it.isNotBlank() }?.let {
         add(Fact("Вид памятника: ${it.toMemorialWord()}", FactSource.OSM))
     }
@@ -114,6 +123,15 @@ private fun Map<String, String>.toFacts(): List<Fact> = buildList {
     }
 }
 
+private val EDUCATIONAL_AMENITIES = setOf("college", "school", "university")
+
+private fun String.toAmenityWord(): String = when (lowercase()) {
+    "college" -> "колледж"
+    "school" -> "школа"
+    "university" -> "университет"
+    else -> this
+}
+
 private fun String.toMemorialWord(): String = when (lowercase()) {
     "bust" -> "бюст"
     "statue" -> "статуя"
@@ -144,6 +162,7 @@ fun Place.priority(): Int = when {
     tags["amenity"] == "theatre" -> 5
     tags["amenity"] == "library" -> 6
     tags["amenity"] == "townhall" -> 7
+    tags["amenity"] in setOf("college", "school", "university") -> 7
     tags["wikidata"] != null -> 8
     else -> 10
 }
