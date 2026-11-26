@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
@@ -26,6 +27,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.citylisten.domain.model.GeoPoint
 import com.citylisten.domain.model.Story
 import com.citylisten.presentation.R
 import com.citylisten.presentation.components.EmptyState
@@ -33,6 +35,8 @@ import com.citylisten.presentation.components.ErrorBanner
 import com.citylisten.presentation.components.ListCard
 import com.citylisten.presentation.components.LoadingState
 import com.citylisten.presentation.components.MapSurface
+import com.citylisten.presentation.components.PlaceMap
+import com.citylisten.presentation.components.PlaceMapMarker
 import com.citylisten.presentation.components.ScreenHeader
 import com.citylisten.presentation.ui.UiError
 import com.citylisten.presentation.ui.messageRes
@@ -117,10 +121,22 @@ private fun MapContent(
     onOpenStory: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val markers = remember(places) {
+        places.mapNotNull { story ->
+            story.location?.let { location ->
+                PlaceMapMarker(point = location, label = story.title)
+            }
+        }
+    }
+    val center = markers.firstOrNull()?.point ?: DEFAULT_MAP_CENTER
+
     Box(modifier = modifier.fillMaxWidth()) {
-        MapSurface(
-            modifier = Modifier.fillMaxSize(),
-            shape = RectangleShape
+        PlaceMap(
+            point = center,
+            placeName = null,
+            markers = markers,
+            shape = RectangleShape,
+            modifier = Modifier.fillMaxSize()
         )
         Column(
             modifier = Modifier
@@ -130,7 +146,9 @@ private fun MapContent(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            places.forEach { story ->
+            // The map stays readable: the screen shows the map and the three
+            // most recent stories, not a full-height list over it.
+            places.take(MAX_VISIBLE_STORIES).forEach { story ->
                 ListCard(
                     title = story.title,
                     subtitle = "${story.sourceLabel()} · ${stringResource(R.string.map_saved)}",
@@ -217,6 +235,11 @@ private fun errorMessage(error: UiError): String = when (error) {
 }
 
 private val CONTENT_MAX_WIDTH = 640.dp
+private const val MAX_VISIBLE_STORIES = 3
+
+// Old stories were saved before coordinates were stored. The map still opens
+// in the project's home city instead of showing a grey placeholder.
+private val DEFAULT_MAP_CENTER = GeoPoint(56.3269, 44.0059)
 
 private val previewPark = Story(
     id = "park",

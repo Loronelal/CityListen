@@ -39,8 +39,14 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.Marker
 
+data class PlaceMapMarker(
+    val point: GeoPoint,
+    val label: String
+)
+
 /**
- * Real OpenStreetMap surface with a single marker.
+ * Real OpenStreetMap surface with a marker for the current place or for the
+ * saved stories shown on the map screen.
  *
  * The map is intentionally read-mostly: the walk screen follows the user, while
  * pinch-zoom and panning remain available for a closer look.
@@ -50,10 +56,11 @@ fun PlaceMap(
     point: GeoPoint?,
     placeName: String?,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(20.dp)
+    shape: Shape = RoundedCornerShape(20.dp),
+    markers: List<PlaceMapMarker> = emptyList()
 ) {
     val inspection = LocalInspectionMode.current
-    if (point == null || inspection) {
+    if ((point == null && markers.isEmpty()) || inspection) {
         MapPlaceholder(
             placeName = placeName,
             modifier = modifier,
@@ -92,32 +99,38 @@ fun PlaceMap(
     }
 
     var lastPoint by remember { mutableStateOf<GeoPoint?>(null) }
+    var lastAnchor by remember { mutableStateOf<GeoPoint?>(null) }
     var lastName by remember { mutableStateOf<String?>(null) }
+    var lastMarkers by remember { mutableStateOf<List<PlaceMapMarker>>(emptyList()) }
 
     Box(modifier = modifier.clip(shape)) {
         AndroidView(
             factory = { mapView },
             modifier = Modifier.fillMaxSize(),
             update = { view ->
-                val pointChanged = lastPoint != point
-                if (pointChanged) {
-                    lastPoint = point
+                val center = point ?: markers.firstOrNull()?.point
+                if (center != null && center != lastPoint) {
+                    lastPoint = center
                     view.controller.setZoom(16.0)
-                    view.controller.setCenter(OsmPoint(point.latitude, point.longitude))
+                    view.controller.setCenter(OsmPoint(center.latitude, center.longitude))
                 }
-                if (pointChanged || lastName != placeName) {
+                if (markers != lastMarkers || placeName != lastName ||
+                    (markers.isEmpty() && center != lastAnchor)
+                ) {
+                    lastAnchor = center
+                    lastMarkers = markers
                     lastName = placeName
                     view.overlays.removeAll { it is Marker }
-                    val marker = Marker(view).apply {
-                        position = OsmPoint(point.latitude, point.longitude)
-                        title = placeName.orEmpty()
-                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                        setOnMarkerClickListener { clicked, _ ->
-                            clicked.showInfoWindow()
-                            true
-                        }
+                    markers.forEach { marker ->
+                        view.overlays.add(
+                            buildMarker(view, marker.point, marker.label)
+                        )
                     }
-                    view.overlays.add(marker)
+                    if (markers.isEmpty() && center != null && !placeName.isNullOrBlank()) {
+                        view.overlays.add(
+                            buildMarker(view, center, placeName)
+                        )
+                    }
                     view.invalidate()
                 }
             }
@@ -143,6 +156,20 @@ fun PlaceMap(
                 )
                 .padding(horizontal = 4.dp, vertical = 2.dp)
         )
+    }
+}
+
+private fun buildMarker(
+    mapView: MapView,
+    point: GeoPoint,
+    label: String
+): Marker = Marker(mapView).apply {
+    position = OsmPoint(point.latitude, point.longitude)
+    title = label
+    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+    setOnMarkerClickListener { clicked, _ ->
+        clicked.showInfoWindow()
+        true
     }
 }
 
