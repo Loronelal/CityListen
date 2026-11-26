@@ -12,7 +12,8 @@ class GetHistoryUseCase @Inject constructor(
     operator fun invoke(): Flow<List<Story>> =
         storyRepository.observeHistory()
             .map { all ->
-                all.sortedByDescending { it.createdAt }
+                all.filterNot { it.containsLatinLetters() }
+                    .sortedByDescending { it.createdAt }
                     .distinctBy { it.placeId to it.language }
                     .take(MAX_ITEMS)
             }

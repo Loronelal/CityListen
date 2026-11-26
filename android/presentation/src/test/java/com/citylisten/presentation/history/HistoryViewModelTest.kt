@@ -156,7 +156,7 @@ class HistoryViewModelTest {
         id = id,
         placeId = "osm:$id",
         title = "Рассказ $id",
-        text = "Текст рассказа $id",
+        text = "Текст рассказа",
         language = "ru",
         createdAt = Instant.parse(createdAt),
         cached = false

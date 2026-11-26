@@ -22,7 +22,7 @@ class GenerateStoryUseCaseTest {
 
     @Test
     fun `returns cached story when available`() = runTest {
-        val cached = Story("s1", "p1", "Title", "Text", "ru", Instant.now(), cached = true)
+        val cached = Story("s1", "p1", "Title", "Текст рассказа", "ru", Instant.now(), cached = true)
         val storyRepo = FakeStoryRepository(cached = cached)
         val useCase = GenerateStoryUseCase(storyRepo, EnrichPlaceUseCase(FakePlaceRepository()))
 
@@ -40,6 +40,27 @@ class GenerateStoryUseCaseTest {
             placeId = "p1",
             title = "Title",
             text = "Dry local text",
+            language = "ru",
+            createdAt = Instant.now(),
+            cached = true
+        )
+        val storyRepo = FakeStoryRepository(cached = cached)
+        val useCase = GenerateStoryUseCase(storyRepo, EnrichPlaceUseCase(FakePlaceRepository()))
+
+        val result = useCase(place, "ru")
+
+        assertTrue(result is DomainResult.Success)
+        assertEquals("story_p1", (result as DomainResult.Success).data.id)
+        assertEquals(1, storyRepo.savedStories.size)
+    }
+
+    @Test
+    fun `regenerates a cached Russian story that contains Latin words`() = runTest {
+        val cached = Story(
+            id = "s1",
+            placeId = "p1",
+            title = "Title",
+            text = "Насладитесь природой в midst городской суеты",
             language = "ru",
             createdAt = Instant.now(),
             cached = true

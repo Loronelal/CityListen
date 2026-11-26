@@ -115,7 +115,7 @@ class MapViewModelTest {
         id = id,
         placeId = placeId,
         title = "Рассказ $id",
-        text = "Текст рассказа $id",
+        text = "Текст рассказа",
         language = "ru",
         createdAt = Instant.parse(createdAt),
         cached = true

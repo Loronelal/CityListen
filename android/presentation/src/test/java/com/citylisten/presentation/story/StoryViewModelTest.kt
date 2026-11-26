@@ -141,7 +141,7 @@ class StoryViewModelTest {
         id = id,
         placeId = "osm:$id",
         title = "Рассказ $id",
-        text = "Текст рассказа $id. ".repeat(4),
+        text = "Текст рассказа. ".repeat(4),
         language = "ru",
         createdAt = Instant.parse("2026-11-18T10:00:00Z"),
         cached = true

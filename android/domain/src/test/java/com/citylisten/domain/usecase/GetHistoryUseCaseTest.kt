@@ -13,8 +13,8 @@ class GetHistoryUseCaseTest {
 
     @Test
     fun `sorts by date and deduplicates`() = runTest {
-        val older = Story("s1", "p1", "Old", "Text", "ru", Instant.parse("2024-01-01T10:00:00Z"))
-        val newer = Story("s2", "p2", "New", "Text", "ru", Instant.parse("2024-01-02T10:00:00Z"))
+        val older = Story("s1", "p1", "Старый", "Текст", "ru", Instant.parse("2024-01-01T10:00:00Z"))
+        val newer = Story("s2", "p2", "Новый", "Текст", "ru", Instant.parse("2024-01-02T10:00:00Z"))
         val repo = object : FakeStoryRepository() {
             override fun observeHistory() = MutableStateFlow(listOf(older, newer))
         }
@@ -22,13 +22,33 @@ class GetHistoryUseCaseTest {
 
         val result = useCase().first()
 
-        assertEquals("New", result.first().title)
+        assertEquals("Новый", result.first().title)
+    }
+
+    @Test
+    fun `hides old Russian stories that contain Latin words`() = runTest {
+        val clean = Story("s1", "p1", "Чистый", "Текст", "ru", Instant.now())
+        val stale = Story(
+            "s2",
+            "p2",
+            "Старый",
+            "Насладитесь природой в midst городской суеты",
+            "ru",
+            Instant.now()
+        )
+        val repo = object : FakeStoryRepository() {
+            override fun observeHistory() = MutableStateFlow(listOf(clean, stale))
+        }
+
+        val result = GetHistoryUseCase(repo)().first()
+
+        assertEquals(listOf(clean), result)
     }
 
     @Test
     fun `limits to 50 items`() = runTest {
         val stories = (1..100).map {
-            Story("s$it", "p$it", "Title $it", "Text", "ru", Instant.now())
+            Story("s$it", "p$it", "Рассказ $it", "Текст", "ru", Instant.now())
         }
         val repo = object : FakeStoryRepository() {
             override fun observeHistory() = MutableStateFlow(stories)

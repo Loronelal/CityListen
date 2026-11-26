@@ -11,5 +11,8 @@ class GetLastStoryUseCase @Inject constructor(
 ) {
     operator fun invoke(): Flow<Story?> =
         storyRepository.observeHistory()
-            .map { stories -> stories.maxByOrNull { it.createdAt } }
+            .map { stories ->
+                stories.filterNot { it.containsLatinLetters() }
+                    .maxByOrNull { it.createdAt }
+            }
 }

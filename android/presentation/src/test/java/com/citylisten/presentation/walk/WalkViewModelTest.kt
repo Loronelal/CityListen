@@ -520,7 +520,7 @@ class WalkViewModelTest {
         id = id,
         placeId = "place-$id",
         title = "Рассказ $id",
-        text = "Текст рассказа $id. ".repeat(4),
+        text = "Текст рассказа. ".repeat(4),
         language = "ru",
         createdAt = Instant.parse(createdAt),
         cached = true
