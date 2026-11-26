@@ -11,5 +11,7 @@ data class StoryEntity(
     val text: String,
     val language: String,
     val createdAt: Long,
-    val cached: Boolean
+    val cached: Boolean,
+    val latitude: Double? = null,
+    val longitude: Double? = null
 )

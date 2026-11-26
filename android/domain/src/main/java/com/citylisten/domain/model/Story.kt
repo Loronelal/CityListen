@@ -9,7 +9,8 @@ data class Story(
     val text: String,
     val language: String,
     val createdAt: Instant,
-    val cached: Boolean = false
+    val cached: Boolean = false,
+    val location: GeoPoint? = null
 ) {
     /**
      * Stories composed on the device are only a fallback. When the LLM is

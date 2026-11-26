@@ -54,6 +54,7 @@ class StoryRepositoryImplTest {
 
         assertEquals("story_remote", story.id)
         assertEquals(place.name, story.title)
+        assertEquals(place.location, story.location)
         assertTrue(!story.isLocalFallback)
         coVerify { dao.insert(any()) }
     }
@@ -66,6 +67,7 @@ class StoryRepositoryImplTest {
 
         assertTrue(story.isLocalFallback)
         assertTrue(story.text.contains("Гагарин"))
+        assertEquals(place.location, story.location)
         coVerify { dao.insert(any()) }
     }
 

@@ -1,5 +1,6 @@
 package com.citylisten.data.local
 
+import com.citylisten.domain.model.GeoPoint
 import com.citylisten.domain.model.Story
 import java.time.Instant
 
@@ -10,7 +11,12 @@ fun StoryEntity.toDomain(): Story = Story(
     text = text,
     language = language,
     createdAt = Instant.ofEpochMilli(createdAt),
-    cached = cached
+    cached = cached,
+    location = if (latitude != null && longitude != null) {
+        GeoPoint(latitude, longitude)
+    } else {
+        null
+    }
 )
 
 fun Story.toEntity(): StoryEntity = StoryEntity(
@@ -20,5 +26,7 @@ fun Story.toEntity(): StoryEntity = StoryEntity(
     text = text,
     language = language,
     createdAt = createdAt.toEpochMilli(),
-    cached = cached
+    cached = cached,
+    latitude = location?.latitude,
+    longitude = location?.longitude
 )

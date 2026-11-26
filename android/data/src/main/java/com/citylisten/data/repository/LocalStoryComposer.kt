@@ -59,7 +59,8 @@ class LocalStoryComposer @Inject constructor() {
                 ?: if (english) "A place in the city" else "Место в городе",
             text = text,
             language = if (english) "en" else "ru",
-            createdAt = Instant.now()
+            createdAt = Instant.now(),
+            location = place.location
         )
     }
 

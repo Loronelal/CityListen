@@ -68,7 +68,7 @@ class StoryRepositoryImpl @Inject constructor(
         )
         return when (val result = safeApiCall { api.generateStory(request) }) {
             is DomainResult.Success -> {
-                val remote = result.data.toDomain()
+                val remote = result.data.toDomain(location = place.location)
                 if (remote.text.length < MIN_REMOTE_TEXT_LENGTH) {
                     null
                 } else {
