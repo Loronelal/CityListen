@@ -40,6 +40,69 @@ function systemPrompt(language: string): string {
   )
 }
 
+const LATIN_LETTERS = /[A-Za-z]/
+
+// Small dictionary for the English words an LLM most often drops into a
+// Russian sentence. The correction retry handles everything else; this keeps
+// the last-resort cleanup readable instead of cutting a hole in the sentence.
+const RUSSIAN_REPLACEMENTS: Array<[RegExp, string]> = [
+  [/\bin the midst of\b/gi, 'в центре'],
+  [/\bin midst of\b/gi, 'в центре'],
+  [/\bin midst\b/gi, 'в центре'],
+  [/\bmidst\b/gi, 'центре'],
+  [/\bcity\b/gi, 'город'],
+  [/\bstreet\b/gi, 'улица'],
+  [/\bpark\b/gi, 'парк'],
+  [/\bplace\b/gi, 'место'],
+  [/\bbuilding\b/gi, 'здание'],
+  [/\bhistory\b/gi, 'история'],
+]
+
+export function hasLatinLetters(text: string): boolean {
+  return LATIN_LETTERS.test(text)
+}
+
+/**
+ * Deterministic last-resort cleanup for Russian story text. It should only run
+ * when a correction retry also returned Latin characters.
+ */
+export function sanitizeRussianText(text: string): string {
+  let cleaned = text
+  for (const [pattern, replacement] of RUSSIAN_REPLACEMENTS) {
+    cleaned = cleaned.replace(pattern, replacement)
+  }
+  return cleaned
+    .replace(/[A-Za-z][A-Za-z'’-]*/g, ' ')
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .replace(/([,.;:!?])(?=[^\s])/g, '$1 ')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
+
+async function generateStoryText(
+  env: Bindings,
+  prompt: string,
+  language: string
+): Promise<string> {
+  const text = await generateWithLlm(env, prompt, language)
+  if (language !== 'ru' || !hasLatinLetters(text)) return text
+
+  try {
+    const corrected = await generateWithLlm(
+      env,
+      'Перепиши следующий рассказ по-русски. Замени все английские слова и ' +
+        'латинские буквы русскими, сохрани смысл и объём 4–5 предложений. ' +
+        'Верни только готовый текст без пояснений.\n\n' +
+        text,
+      'ru'
+    )
+    if (!hasLatinLetters(corrected)) return corrected
+    return sanitizeRussianText(corrected)
+  } catch {
+    return sanitizeRussianText(text)
+  }
+}
+
 async function generateWithLlm(
   env: Bindings,
   prompt: string,
@@ -244,17 +307,21 @@ app.post('/v1/stories', async (c) => {
   if (!parsed.success) return errorResponse('VALIDATION_ERROR', 'Invalid body', 400, parsed.error.flatten())
   const { placeId, language, placeName, placeType, address, facts } = parsed.data
 
-  // v2: the prompt changed, so old cached texts must not shadow new stories.
-  const cacheKey = `story:v2:${placeId}:${language}`
+  // v3: reject cached stories that still contain Latin letters in Russian
+  // text (the LLM used to insert words like "midst").
+  const cacheKey = `story:v3:${placeId}:${language}`
   const cached = await c.env.CACHE.get(cacheKey, 'json') as { text?: string; title?: string } | null
+  const cachedText = cached?.text?.trim() ?? ''
+  const cachedIsValid = cachedText.length > 0 &&
+    (language !== 'ru' || !hasLatinLetters(cachedText))
 
-  let text = cached?.text ?? ''
+  let text = cachedIsValid ? cachedText : ''
   let title = cached?.title ?? placeName ??
     (language === 'en' ? 'A story about this place' : 'Рассказ о месте')
   const storyId = `story_${crypto.randomUUID()}`
   const now = new Date().toISOString()
 
-  if (!cached) {
+  if (!cachedIsValid) {
     const context = [
       placeName ? `${language === 'en' ? 'Name' : 'Название'}: ${placeName}` : null,
       placeType ? `${language === 'en' ? 'Place type' : 'Тип места'}: ${placeType}` : null,
@@ -279,7 +346,7 @@ app.post('/v1/stories', async (c) => {
       : [
           'Ты — автор аудиопрогулки по городу. Напиши рассказ ровно из 4–5 предложений',
           'о месте, рядом с которым стоит слушатель.',
-          'Пиши только по-русски, без английских слов и латиницы.',
+          'Пиши только по-русски. В тексте не должно быть ни одного английского слова и ни одной латинской буквы; даже название места передай по-русски.',
           'Начни с конкретной детали: имени, даты, материала, назначения — того, что есть в фактах.',
           'Не начинай со слов «Вы находитесь у…» и не используй общие фразы вроде «это место — часть памяти города».',
           'Покажи, чем это место интересно именно здесь и сейчас.',
@@ -288,7 +355,7 @@ app.post('/v1/stories', async (c) => {
         ].join(' ')
 
     try {
-      text = await generateWithLlm(c.env, prompt, language)
+      text = await generateStoryText(c.env, prompt, language)
       if (!text) {
         return errorResponse('UPSTREAM_ERROR', 'LLM returned empty text', 502)
       }
