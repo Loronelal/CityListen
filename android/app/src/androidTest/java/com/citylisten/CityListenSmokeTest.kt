@@ -1,5 +1,6 @@
 package com.citylisten
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.location.Location
@@ -18,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -29,6 +31,19 @@ class CityListenSmokeTest {
 
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Before
+    fun grantLocationPermission() {
+        val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        uiAutomation.grantRuntimePermission(
+            "com.citylisten",
+            Manifest.permission.ACCESS_FINE_LOCATION
+        )
+        uiAutomation.grantRuntimePermission(
+            "com.citylisten",
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        )
+    }
 
     @Test
     fun mainScreensOpenAndMapRendersTiles() {
