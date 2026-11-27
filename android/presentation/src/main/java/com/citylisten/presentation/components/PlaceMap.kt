@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Place
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,6 +28,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,7 +61,8 @@ fun PlaceMap(
     placeName: String?,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(20.dp),
-    markers: List<PlaceMapMarker> = emptyList()
+    markers: List<PlaceMapMarker> = emptyList(),
+    showRecenterButton: Boolean = false
 ) {
     val inspection = LocalInspectionMode.current
     if ((point == null && markers.isEmpty()) || inspection) {
@@ -141,6 +146,27 @@ fun PlaceMap(
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.18f))
             )
+        }
+        if (showRecenterButton && point != null) {
+            val recenterLabel = stringResource(R.string.map_center_location)
+            FilledTonalIconButton(
+                onClick = {
+                    lastPoint = null
+                    mapView.controller.setZoom(16.0)
+                    mapView.controller.setCenter(
+                        OsmPoint(point.latitude, point.longitude)
+                    )
+                },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .semantics { contentDescription = recenterLabel }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.LocationOn,
+                    contentDescription = null
+                )
+            }
         }
         Text(
             text = "© OpenStreetMap",

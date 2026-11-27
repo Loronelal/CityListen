@@ -333,7 +333,8 @@ private fun CompactWalkLayout(
                 placeName = mapLabel,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(if (compact) 150.dp else 210.dp)
+                    .height(if (compact) 150.dp else 210.dp),
+                showRecenterButton = point != null
             )
             if (locationState.error != null) {
                 Spacer(modifier = Modifier.height(12.dp))
@@ -402,7 +403,8 @@ private fun WideWalkLayout(
                                 } else {
                                     Modifier.heightIn(min = mapMinHeight)
                                 }
-                            )
+                            ),
+                        showRecenterButton = point != null
                     )
                     if (locationState.error != null) {
                         LocationErrorCard(state = locationState)
@@ -445,7 +447,8 @@ private fun WideWalkLayout(
                     placeName = mapLabel,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(mapHeight)
+                        .height(mapHeight),
+                    showRecenterButton = point != null
                 )
                 if (locationState.error != null) {
                     LocationErrorCard(state = locationState)

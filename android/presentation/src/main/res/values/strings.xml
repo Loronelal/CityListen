@@ -56,6 +56,7 @@
     <string name="map_error_title">Нет сети</string>
     <string name="map_error_message">Проверьте подключение к интернету</string>
     <string name="map_saved">сохранён</string>
+    <string name="map_center_location">Показать моё местоположение</string>
 
     <string name="story_title">Рассказ</string>
     <string name="story_loading">Загружаем рассказ…</string>

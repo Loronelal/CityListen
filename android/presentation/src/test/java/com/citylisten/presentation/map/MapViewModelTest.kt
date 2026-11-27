@@ -1,12 +1,18 @@
 package com.citylisten.presentation.map
 
 import app.cash.turbine.test
+import com.citylisten.domain.model.GeoPoint
 import com.citylisten.domain.model.Place
 import com.citylisten.domain.model.Story
+import com.citylisten.domain.model.ThemeMode
+import com.citylisten.domain.repository.LocationRepository
+import com.citylisten.domain.repository.SettingsRepository
 import com.citylisten.domain.repository.StoryRepository
 import com.citylisten.domain.usecase.GetHistoryUseCase
+import com.citylisten.domain.usecase.StartWalkUseCase
 import com.citylisten.presentation.MainDispatcherRule
 import com.citylisten.presentation.ui.UiError
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -104,8 +110,34 @@ class MapViewModelTest {
         }
     }
 
-    private fun createViewModel(repository: FakeStoryRepository): MapViewModel =
-        MapViewModel(GetHistoryUseCase(repository))
+    @Test
+    fun `current location is exposed for map centering`() = runTest {
+        val point = GeoPoint(56.3258753, 43.9479073)
+        val story = story(id = "college")
+        val viewModel = createViewModel(
+            FakeStoryRepository(MutableStateFlow(listOf(story))),
+            location = MapLocationRepository(listOf(point))
+        )
+
+        viewModel.uiState.test {
+            var state = awaitItem()
+            while (state !is MapUiState.Content || state.userLocation == null) {
+                state = awaitItem()
+            }
+            assertEquals(point, (state as MapUiState.Content).userLocation)
+            assertEquals(listOf(story), state.places)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun createViewModel(
+        repository: FakeStoryRepository,
+        location: MapLocationRepository = MapLocationRepository()
+    ): MapViewModel =
+        MapViewModel(
+            GetHistoryUseCase(repository),
+            StartWalkUseCase(location, MapSettingsRepository())
+        )
 
     private fun story(
         id: String,
@@ -134,4 +166,43 @@ private class FakeStoryRepository(
     override suspend fun getCached(placeId: String, language: String): Story? = null
 
     override fun observeHistory(): Flow<List<Story>> = history
+}
+
+private class MapLocationRepository(
+    private val points: List<GeoPoint> = emptyList()
+) : LocationRepository {
+
+    override fun isLocationAvailable(): Boolean = true
+
+    override fun observeLocation(): Flow<GeoPoint> = flow {
+        points.forEach { emit(it) }
+        awaitCancellation()
+    }
+}
+
+private class MapSettingsRepository : SettingsRepository {
+
+    private val consent = MutableStateFlow(true)
+
+    override fun observeLocationConsent(): Flow<Boolean> = consent
+
+    override suspend fun setLocationConsent(consent: Boolean) {
+        this.consent.value = consent
+    }
+
+    override fun observeLanguage(): Flow<String> = MutableStateFlow("ru")
+
+    override suspend fun setLanguage(language: String) = Unit
+
+    override fun observeOnboardingCompleted(): Flow<Boolean> = MutableStateFlow(true)
+
+    override suspend fun setOnboardingCompleted(completed: Boolean) = Unit
+
+    override fun observeThemeMode(): Flow<ThemeMode> = MutableStateFlow(ThemeMode.SYSTEM)
+
+    override suspend fun setThemeMode(mode: ThemeMode) = Unit
+
+    override fun observeProfileName(): Flow<String> = MutableStateFlow("")
+
+    override suspend fun setProfileName(name: String) = Unit
 }

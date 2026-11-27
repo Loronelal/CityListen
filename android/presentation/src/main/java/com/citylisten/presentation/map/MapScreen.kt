@@ -87,6 +87,7 @@ fun MapScreen(
 
             is MapUiState.Content -> MapContent(
                 places = uiState.places,
+                userLocation = uiState.userLocation,
                 onOpenStory = onOpenStory,
                 modifier = Modifier.weight(1f)
             )
@@ -118,6 +119,7 @@ private fun MapLoading(modifier: Modifier = Modifier) {
 @Composable
 private fun MapContent(
     places: List<Story>,
+    userLocation: GeoPoint?,
     onOpenStory: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -128,7 +130,7 @@ private fun MapContent(
             }
         }
     }
-    val center = markers.firstOrNull()?.point ?: DEFAULT_MAP_CENTER
+    val center = userLocation ?: markers.firstOrNull()?.point ?: DEFAULT_MAP_CENTER
 
     Box(modifier = modifier.fillMaxWidth()) {
         PlaceMap(
@@ -136,7 +138,8 @@ private fun MapContent(
             placeName = null,
             markers = markers,
             shape = RectangleShape,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            showRecenterButton = userLocation != null
         )
         Column(
             modifier = Modifier
