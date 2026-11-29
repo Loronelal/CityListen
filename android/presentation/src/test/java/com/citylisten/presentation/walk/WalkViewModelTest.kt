@@ -473,7 +473,7 @@ class WalkViewModelTest {
     }
 
     @Test
-    fun `bare address stays empty when nothing is mapped nearby`() = runTest {
+    fun `bare address becomes a neighborhood story`() = runTest {
         val point = GeoPoint(55.75, 37.61)
         val locationRepository = FakeLocationRepository()
         val viewModel = createViewModel(
@@ -487,7 +487,79 @@ class WalkViewModelTest {
         locationRepository.emit(point)
         advanceUntilIdle()
 
-        assertEquals(WalkPlaceUiState.Empty, viewModel.placeState.value)
+        val state = viewModel.placeState.value
+        assertTrue("state=$state", state is WalkPlaceUiState.Ready)
+        assertEquals(
+            FakeAddressRepository.ADDRESS.shortName,
+            (state as WalkPlaceUiState.Ready).place.name
+        )
+        assertTrue(state.place.facts.any { it.text.startsWith("Адрес:") })
+        viewModel.stopWalk()
+    }
+
+    @Test
+    fun `bare address story mentions nearby named places`() = runTest {
+        val point = GeoPoint(55.75, 37.61)
+        val school = Place(
+            id = "osm:node/1",
+            name = "Школа № 64",
+            type = PlaceType.BUILDING,
+            location = GeoPoint(55.751, 37.61),
+            tags = mapOf("amenity" to "school")
+        )
+        val locationRepository = FakeLocationRepository()
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(),
+            locationRepository = locationRepository,
+            placeRepository = FakePlaceRepository(
+                nearbyPlacesByRadius = mapOf(600 to listOf(school))
+            )
+        )
+
+        viewModel.startWalk()
+        runCurrent()
+        locationRepository.emit(point)
+        advanceUntilIdle()
+
+        val state = viewModel.placeState.value
+        assertTrue("state=$state", state is WalkPlaceUiState.Ready)
+        assertTrue(
+            (state as WalkPlaceUiState.Ready).place.facts.any {
+                it.text.contains("Школа № 64")
+            }
+        )
+        viewModel.stopWalk()
+    }
+
+    @Test
+    fun `a plain building farther than 50 m becomes an address story`() = runTest {
+        val point = GeoPoint(55.75, 37.61)
+        val building = Place(
+            id = "osm:way/1",
+            name = "Жилой дом",
+            type = PlaceType.BUILDING,
+            location = GeoPoint(55.751, 37.61),
+            tags = mapOf("building" to "yes")
+        )
+        val locationRepository = FakeLocationRepository()
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(),
+            locationRepository = locationRepository,
+            placeRepository = FakePlaceRepository(nearbyPlaces = listOf(building))
+        )
+
+        viewModel.startWalk()
+        runCurrent()
+        locationRepository.emit(point)
+        advanceUntilIdle()
+
+        val state = viewModel.placeState.value
+        assertTrue("state=$state", state is WalkPlaceUiState.Ready)
+        assertEquals(
+            FakeAddressRepository.ADDRESS.shortName,
+            (state as WalkPlaceUiState.Ready).place.name
+        )
+        assertTrue(state.place.facts.any { it.text.contains("Жилой дом") })
         viewModel.stopWalk()
     }
 
@@ -519,10 +591,10 @@ class WalkViewModelTest {
     }
 
     @Test
-    fun `place search failure with a known address keeps the empty state`() = runTest {
+    fun `place search failure with a known address still builds a story`() = runTest {
         val point = GeoPoint(55.75, 37.61)
         val locationRepository = FakeLocationRepository()
-        val placeRepository = FakePlaceRepository(nearbyPlaces = emptyList())
+        val placeRepository = FakePlaceRepository(failure = IOException("offline"))
         val viewModel = createViewModel(
             repository = FakeStoryRepository(),
             locationRepository = locationRepository,
@@ -533,13 +605,13 @@ class WalkViewModelTest {
         runCurrent()
         locationRepository.emit(point)
         advanceUntilIdle()
-        assertEquals(WalkPlaceUiState.Empty, viewModel.placeState.value)
 
-        placeRepository.failure = IOException("offline")
-        viewModel.retryPlace()
-        advanceUntilIdle()
-
-        assertEquals(WalkPlaceUiState.Empty, viewModel.placeState.value)
+        val state = viewModel.placeState.value
+        assertTrue("state=$state", state is WalkPlaceUiState.Ready)
+        assertEquals(
+            FakeAddressRepository.ADDRESS.shortName,
+            (state as WalkPlaceUiState.Ready).place.name
+        )
         viewModel.stopWalk()
     }
 

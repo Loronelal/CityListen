@@ -13,10 +13,11 @@ class DetectNearbyPlaceUseCase(
 ) {
     suspend operator fun invoke(
         point: GeoPoint,
-        language: String = "ru"
+        language: String = "ru",
+        radiusMeters: Int = RADIUS_METERS
     ): DomainResult<List<Place>> {
         val places = try {
-            placeRepository.findNearby(point, RADIUS_METERS, language)
+            placeRepository.findNearby(point, radiusMeters, language)
         } catch (e: Exception) {
             return DomainResult.Failure(
                 DomainError(DomainErrorType.NETWORK, "Не удалось найти объекты рядом", e)

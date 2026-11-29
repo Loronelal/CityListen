@@ -60,15 +60,20 @@ class StoryRepositoryImpl @Inject constructor(
 
     private suspend fun remoteStory(place: Place, language: String): Story? {
         val address = place.facts
-            .firstOrNull { it.text.startsWith(ADDRESS_PREFIX) }
+            .firstOrNull {
+                it.text.startsWith(ADDRESS_PREFIX) || it.text.startsWith(EN_ADDRESS_PREFIX)
+            }
             ?.text
-            ?.removePrefix(ADDRESS_PREFIX)
+            ?.substringAfter(':')
             ?.trim()
         val request = GenerateStoryRequest(
             placeId = place.id,
             language = language.take(2),
             placeName = place.name,
-            placeType = place.type.name.lowercase(),
+            placeType = place.tags["amenity"]
+                ?: place.tags["tourism"]
+                ?: place.tags["historic"]
+                ?: place.type.name.lowercase(),
             address = address,
             facts = place.facts
                 .map { it.text }
@@ -90,6 +95,7 @@ class StoryRepositoryImpl @Inject constructor(
 
     companion object {
         private const val ADDRESS_PREFIX = "Адрес:"
+        private const val EN_ADDRESS_PREFIX = "Address:"
         private const val MAX_FACTS = 4
         private const val MIN_REMOTE_TEXT_LENGTH = 50
     }

@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey
  * Bumped when story generation starts using new place data, so old cached
  * stories are ignored and regenerated. History rows stay available.
  */
-const val STORY_CACHE_VERSION = 2
+const val STORY_CACHE_VERSION = 3
 
 @Entity(tableName = "stories")
 data class StoryEntity(

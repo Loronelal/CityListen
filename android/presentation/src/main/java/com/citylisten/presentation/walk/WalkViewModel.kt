@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 import java.io.IOException
 import java.net.SocketTimeoutException
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -242,11 +243,8 @@ class WalkViewModel @Inject constructor(
                     _addressState.value = WalkAddressUiState.Content(result.data)
                     if (_placeState.value is WalkPlaceUiState.Empty) {
                         pendingAddressFallbackPoint?.let { point ->
-                            if (result.data.namedPoiName() != null) {
-                                generateAddressPlace(point, result.data)
-                            } else {
-                                pendingAddressFallbackPoint = null
-                            }
+                            pendingAddressFallbackPoint = null
+                            generateAddressPlace(point, result.data)
                         }
                     }
                 }
@@ -267,55 +265,65 @@ class WalkViewModel @Inject constructor(
                 is DomainResult.Success -> {
                     val place = result.data.firstOrNull()
                     if (place != null) {
-                        generatePlaceStory(place)
+                        val address = (_addressState.value as? WalkAddressUiState.Content)?.address
+                        val useAddressAnchor = place.type == PlaceType.BUILDING &&
+                            place.tags["wikipedia"] == null &&
+                            place.location.distanceTo(point) > ON_SITE_BUILDING_RADIUS_METERS
+                        if (useAddressAnchor && address != null) {
+                            generateAddressPlace(point, address)
+                        } else {
+                            generatePlaceStory(place, result.data.drop(1))
+                        }
                     } else {
                         onNoPlaceFound(point)
                     }
                 }
                 is DomainResult.Failure -> {
                     val address = (_addressState.value as? WalkAddressUiState.Content)?.address
-                    when {
-                        address == null ->
-                            _placeState.value = WalkPlaceUiState.Error(result.error.toWalkError())
-                        address.namedPoiName() != null ->
-                            generateAddressPlace(point, address)
-                        else ->
-                            // The address is known, so the walker is not lost:
-                            // the honest "no known places" hint fits better than
-                            // a network error for a failed place lookup.
-                            _placeState.value = WalkPlaceUiState.Empty
+                    if (address == null) {
+                        _placeState.value = WalkPlaceUiState.Error(result.error.toWalkError())
+                    } else {
+                        generateAddressPlace(point, address)
                     }
                 }
             }
         }
     }
 
-    private fun onNoPlaceFound(point: GeoPoint) {
-        _placeState.value = WalkPlaceUiState.Empty
+    private suspend fun onNoPlaceFound(point: GeoPoint) {
         val address = (_addressState.value as? WalkAddressUiState.Content)?.address
         if (address != null) {
-            if (address.namedPoiName() != null) {
-                generateAddressPlace(point, address)
-            } else {
-                pendingAddressFallbackPoint = null
-            }
+            generateAddressPlace(point, address)
         } else {
+            _placeState.value = WalkPlaceUiState.Empty
             pendingAddressFallbackPoint = point
         }
     }
 
     /**
-     * Last-resort place from the reverse-geocoded address. Nominatim often
-     * knows the nearest named OSM feature (a monument, a park, a school).
-     * Only a named feature makes a useful story: a bare address would turn
-     * into generic filler, so the walk keeps the honest "no known places"
-     * hint instead.
+     * Audio-guide place built from the reverse-geocoded address.
+     *
+     * An ordinary house is still worth talking about: the story says what the
+     * building is and which named places are nearby. For a named address POI
+     * (a school, hospital, monument) the place keeps its own name and type.
      */
-    private fun generateAddressPlace(point: GeoPoint, address: Address) {
-        val poiName = address.namedPoiName() ?: return
+    private suspend fun generateAddressPlace(point: GeoPoint, address: Address) {
         pendingAddressFallbackPoint = null
-        val type = address.poiType()
-        val id = "nominatim:$poiName:${point.latitude},${point.longitude}"
+        val english = language.startsWith("en")
+        val poiName = address.namedPoiName()
+        val name = poiName ?: address.shortName
+        val type = if (poiName != null) address.poiType() else PlaceType.BUILDING
+        val nearby = when (
+            val result = detectNearbyPlace(
+                point,
+                language,
+                NEIGHBORHOOD_RADIUS_METERS
+            )
+        ) {
+            is DomainResult.Success -> result.data
+            is DomainResult.Failure -> emptyList()
+        }
+        val id = "nominatim:$name:${point.latitude},${point.longitude}"
         val tags = buildMap {
             address.road?.takeIf { it.isNotBlank() }?.let { put("addr:street", it) }
             address.houseNumber?.takeIf { it.isNotBlank() }?.let { put("addr:housenumber", it) }
@@ -325,20 +333,39 @@ class WalkViewModel @Inject constructor(
                 PlaceType.MONUMENT -> put("historic", "memorial")
                 PlaceType.PARK -> put("leisure", "park")
                 PlaceType.STREET -> put("highway", "residential")
-                else -> put("tourism", "attraction")
+                PlaceType.SHOP -> put("shop", "yes")
+                PlaceType.CAFE -> put("amenity", "cafe")
+                PlaceType.BUILDING -> if (poiName == null) put("building", "yes")
+                PlaceType.UNKNOWN -> Unit
             }
         }
         val facts = buildList {
-            val addressLabel = if (language.startsWith("en")) "Address" else "Адрес"
-            val districtLabel = if (language.startsWith("en")) "District" else "Район"
+            val addressLabel = if (english) "Address" else "Адрес"
+            val districtLabel = if (english) "District" else "Район"
+            val nearbyLabel = if (english) "Nearby" else "Рядом"
             add(Fact("$addressLabel: ${address.shortName}", FactSource.OSM))
             address.district?.takeIf { it.isNotBlank() }?.let {
                 add(Fact("$districtLabel: $it", FactSource.OSM))
             }
+            nearby
+                .filter { it.location.distanceTo(point) <= NEIGHBORHOOD_RADIUS_METERS }
+                .filter { it.name != null && it.name != poiName }
+                .sortedBy { it.location.distanceTo(point) }
+                .take(MAX_NEARBY_FACTS)
+                .forEach { nearbyPlace ->
+                    val distance = nearbyPlace.location.distanceTo(point).roundToInt()
+                    val unit = if (english) "m" else "м"
+                    add(
+                        Fact(
+                            "$nearbyLabel: ${nearbyPlace.name} ($distance $unit)",
+                            FactSource.OSM
+                        )
+                    )
+                }
         }
         val place = Place(
             id = id,
-            name = poiName,
+            name = name,
             type = type,
             location = point,
             facts = facts,
@@ -368,10 +395,13 @@ class WalkViewModel @Inject constructor(
         else -> PlaceType.BUILDING
     }
 
-    private fun generatePlaceStory(place: Place) {
+    private fun generatePlaceStory(place: Place, nearby: List<Place> = emptyList()) {
         if (place.id == lastPlaceId && _placeState.value is WalkPlaceUiState.Ready) return
 
-        val contextualPlace = place.withAddressContext()
+        val point = _locationState.value.point ?: place.location
+        val contextualPlace = place
+            .withAddressContext()
+            .withNearbyContext(nearby, point)
         lastPlaceId = place.id
         pendingAddressFallbackPoint = null
         _placeState.value = WalkPlaceUiState.Generating(place)
@@ -412,6 +442,26 @@ class WalkViewModel @Inject constructor(
         return copy(tags = tags + extraTags, facts = facts + extraFacts)
     }
 
+    /**
+     * Add what else is around the walker. A monument with an article already
+     * has rich material; a plain building or a small institution benefits from
+     * "Рядом: школа, парк, остановка" facts.
+     */
+    private fun Place.withNearbyContext(nearby: List<Place>, point: GeoPoint): Place {
+        if (tags["wikipedia"] != null || nearby.isEmpty()) return this
+        val label = if (language.startsWith("en")) "Nearby" else "Рядом"
+        val unit = if (language.startsWith("en")) "m" else "м"
+        val extra = nearby
+            .filter { it.name != null && it.name != name }
+            .sortedBy { it.location.distanceTo(point) }
+            .take(MAX_NEARBY_FACTS)
+            .map { nearbyPlace ->
+                val distance = nearbyPlace.location.distanceTo(point).roundToInt()
+                Fact("$label: ${nearbyPlace.name} ($distance $unit)", FactSource.OSM)
+            }
+        return copy(facts = facts + extra)
+    }
+
     fun retryAddress() {
         val point = pendingPoint ?: return
         requestAddress(point)
@@ -444,6 +494,9 @@ class WalkViewModel @Inject constructor(
         const val STOP_TIMEOUT_MILLIS = 5_000L
         const val ADDRESS_REFRESH_METERS = 100.0
         const val PLACE_REFRESH_METERS = 40.0
+        const val NEIGHBORHOOD_RADIUS_METERS = 600
+        const val ON_SITE_BUILDING_RADIUS_METERS = 50.0
+        private const val MAX_NEARBY_FACTS = 3
         private const val DEFAULT_LANGUAGE = "ru"
     }
 }

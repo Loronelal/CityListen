@@ -100,13 +100,19 @@ private fun Map<String, String>.toFacts(english: Boolean): List<Fact> = buildLis
         add(Fact("${label("Город", "City")}: $city", FactSource.OSM))
     }
     localized("description")?.let { add(Fact(it, FactSource.OSM)) }
-    source["amenity"]?.takeIf { it in EDUCATIONAL_AMENITIES }?.let {
+    source["amenity"]?.takeIf { it in INSTITUTION_AMENITIES }?.let {
         add(
             Fact(
-                "${label("Тип", "Type")}: ${it.toAmenityWord(english)}",
+                "${label("Тип", "Type")}: ${it.toInstitutionWord(english)}",
                 FactSource.OSM
             )
         )
+    }
+    localized("opening_hours")?.let {
+        add(Fact("${label("Часы работы", "Opening hours")}: $it", FactSource.OSM))
+    }
+    localized("building:levels")?.let {
+        add(Fact("${label("Этажей", "Floors")}: $it", FactSource.OSM))
     }
     localized("official_name")?.let {
         add(Fact("${label("Полное название", "Full name")}: $it", FactSource.OSM))
@@ -155,12 +161,29 @@ private fun Map<String, String>.toFacts(english: Boolean): List<Fact> = buildLis
 
 private fun String.hasCyrillic(): Boolean = any { it in '\u0400'..'\u04FF' }
 
-private val EDUCATIONAL_AMENITIES = setOf("college", "school", "university")
+private val INSTITUTION_AMENITIES = setOf(
+    "college", "school", "university", "hospital", "clinic", "doctors",
+    "kindergarten", "library", "theatre", "townhall", "marketplace",
+    "community_centre", "police", "fire_station", "post_office", "courthouse"
+)
 
-private fun String.toAmenityWord(english: Boolean): String = when (lowercase()) {
+private fun String.toInstitutionWord(english: Boolean): String = when (lowercase()) {
     "college" -> if (english) "college" else "колледж"
     "school" -> if (english) "school" else "школа"
     "university" -> if (english) "university" else "университет"
+    "hospital" -> if (english) "hospital" else "больница"
+    "clinic" -> if (english) "clinic" else "поликлиника"
+    "doctors" -> if (english) "doctors' practice" else "врачебная практика"
+    "kindergarten" -> if (english) "kindergarten" else "детский сад"
+    "library" -> if (english) "library" else "библиотека"
+    "theatre" -> if (english) "theatre" else "театр"
+    "townhall" -> if (english) "town hall" else "мэрия"
+    "marketplace" -> if (english) "market" else "рынок"
+    "community_centre" -> if (english) "community centre" else "общественный центр"
+    "police" -> if (english) "police station" else "полиция"
+    "fire_station" -> if (english) "fire station" else "пожарная часть"
+    "post_office" -> if (english) "post office" else "почта"
+    "courthouse" -> if (english) "courthouse" else "суд"
     else -> this
 }
 

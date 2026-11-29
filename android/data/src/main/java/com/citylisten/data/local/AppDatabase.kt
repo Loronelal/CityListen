@@ -5,7 +5,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [StoryEntity::class], version = 3, exportSchema = false)
+@Database(entities = [StoryEntity::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun storyDao(): StoryDao
 
@@ -31,6 +31,17 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL(
                     "ALTER TABLE stories ADD COLUMN version INTEGER NOT NULL DEFAULT 1"
                 )
+            }
+        }
+
+        /**
+         * The prompt now produces neighborhood stories and factual institution
+         * descriptions. The schema is unchanged; bumping STORY_CACHE_VERSION
+         * makes old rows invisible to the cache so they are regenerated.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // No schema change: the cache version is filtered in the query.
             }
         }
     }

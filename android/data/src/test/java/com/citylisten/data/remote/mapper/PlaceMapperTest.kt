@@ -85,6 +85,30 @@ class PlaceMapperTest {
     }
 
     @Test
+    fun `maps an institution with type and opening hours`() {
+        val element = OverpassElementDto(
+            type = "way",
+            id = 42,
+            center = com.citylisten.data.remote.dto.OverpassCenterDto(56.32, 43.94),
+            tags = mapOf(
+                "amenity" to "hospital",
+                "name" to "Городская больница № 4",
+                "name:en" to "City Hospital No. 4",
+                "opening_hours" to "24/7",
+                "building:levels" to "5"
+            )
+        )
+
+        val place = element.toPlace("en")
+
+        assertNotNull(place)
+        assertEquals("City Hospital No. 4", place!!.name)
+        assertTrue(place.facts.any { it.text == "Type: hospital" })
+        assertTrue(place.facts.any { it.text == "Opening hours: 24/7" })
+        assertTrue(place.facts.any { it.text == "Floors: 5" })
+    }
+
+    @Test
     fun `ignores unnamed elements`() {
         val element = OverpassElementDto(
             type = "node",

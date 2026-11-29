@@ -6,6 +6,7 @@ import com.citylisten.domain.repository.PlaceRepository
 
 class FakePlaceRepository(
     var nearbyPlaces: List<Place> = emptyList(),
+    var nearbyPlacesByRadius: Map<Int, List<Place>> = emptyMap(),
     var failure: Throwable? = null
 ) : PlaceRepository {
 
@@ -15,7 +16,7 @@ class FakePlaceRepository(
         language: String
     ): List<Place> {
         failure?.let { throw it }
-        return nearbyPlaces
+        return nearbyPlacesByRadius[radiusMeters] ?: nearbyPlaces
     }
 
     override suspend fun enrich(place: Place, language: String): Place = place
