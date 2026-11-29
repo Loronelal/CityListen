@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/**
+ * Реализация [TtsRepository] для Android, оборачивающая системный движок TextToSpeech.
+ */
 @Singleton
 class AndroidTtsRepository @Inject constructor(
     @ApplicationContext context: Context
@@ -42,8 +45,14 @@ class AndroidTtsRepository @Inject constructor(
         }
     }
 
+    /**
+     * Наблюдает за текущим состоянием синтеза речи.
+     */
     override fun observeState(): Flow<TtsState> = state.asStateFlow()
 
+    /**
+     * Озвучивает переданный текст на указанном языке, прерывая предыдущую фразу.
+     */
     override suspend fun speak(text: String, language: String) {
         if (!ready.await()) {
             state.value = TtsState.ERROR
@@ -68,6 +77,9 @@ class AndroidTtsRepository @Inject constructor(
         state.value = TtsState.SPEAKING
     }
 
+    /**
+     * Останавливает движок на текущей позиции, чтобы позже продолжить воспроизведение.
+     */
     override fun pause() {
         if (state.value != TtsState.SPEAKING) return
         engine?.stop()
@@ -76,6 +88,9 @@ class AndroidTtsRepository @Inject constructor(
         state.value = TtsState.PAUSED
     }
 
+    /**
+     * Продолжает воспроизведение с сохранённой позиции, если репозиторий приостановлен.
+     */
     override fun resume() {
         if (state.value != TtsState.PAUSED) return
         val tts = engine ?: return
@@ -98,6 +113,9 @@ class AndroidTtsRepository @Inject constructor(
         state.value = TtsState.SPEAKING
     }
 
+    /**
+     * Останавливает воспроизведение и переводит репозиторий в состояние ожидания.
+     */
     override fun stop() {
         engine?.stop()
         currentText = null

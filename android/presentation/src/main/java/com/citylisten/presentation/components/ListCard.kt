@@ -19,6 +19,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+/**
+ * Нажимаемая строка списка с заголовком, поясняющим текстом и стрелкой в конце.
+ */
 @Composable
 fun ListCard(
     title: String,

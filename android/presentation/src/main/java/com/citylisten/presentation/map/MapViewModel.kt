@@ -20,6 +20,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 
+/**
+ * Загружает сохранённые истории и местоположение пользователя для экрана карты.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MapViewModel @Inject constructor(
@@ -55,11 +58,17 @@ class MapViewModel @Inject constructor(
             initialValue = MapUiState.Loading
         )
 
+    /**
+     * Повторно загружает данные карты после ошибки.
+     */
     fun retry() {
         retryTrigger.update { attempt -> attempt + 1 }
     }
 
     companion object {
+        /**
+         * Как долго потоки карты остаются подписанными после того, как экран перестаёт собирать данные.
+         */
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }

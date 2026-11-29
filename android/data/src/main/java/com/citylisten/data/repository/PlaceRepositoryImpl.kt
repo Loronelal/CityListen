@@ -20,12 +20,19 @@ import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Репозиторий мест, который находит ближайшие объекты через Overpass и обогащает их данными Wikipedia.
+ */
 @Singleton
 class PlaceRepositoryImpl @Inject constructor(
     private val overpassApi: OverpassApi,
     private val wikipediaApi: WikipediaApi
 ) : PlaceRepository {
 
+    /**
+     * Находит ближайшие места, достойные истории, объединяя результаты Overpass и Wikipedia
+     * и ранжируя их по близости и значимости.
+     */
     override suspend fun findNearby(
         point: GeoPoint,
         radiusMeters: Int,
@@ -92,6 +99,9 @@ class PlaceRepositoryImpl @Inject constructor(
         throw lastError ?: IOException("Не удалось найти места рядом")
     }
 
+    /**
+     * Обогащает место текстом из Wikipedia, а для мест только с адресом добавляет контекст города.
+     */
     override suspend fun enrich(place: Place, language: String): Place {
         val lang = language.take(2).lowercase().ifBlank { DEFAULT_LANGUAGE }
         if (place.id.startsWith(ADDRESS_PREFIX)) {
@@ -312,9 +322,9 @@ class PlaceRepositoryImpl @Inject constructor(
     }
 
     /**
-     * A name match alone is not enough: "Администрация Нижнего Новгорода" and
-     * "Михайло-Архангельский собор (Нижний Новгород)" share the city name but
-     * are different objects. The article must also be near the place itself.
+     * Одного совпадения названий недостаточно: «Администрация Нижнего Новгорода» и
+     * «Михайло-Архангельский собор (Нижний Новгород)» содержат название города, но
+     * являются разными объектами. Статья также должна находиться рядом с самим местом.
      */
     private fun matchesArticle(
         place: Place,

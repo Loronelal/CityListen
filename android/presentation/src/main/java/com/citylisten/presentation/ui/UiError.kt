@@ -7,6 +7,9 @@ import com.citylisten.presentation.R
 import java.io.IOException
 import java.net.SocketTimeoutException
 
+/**
+ * Категории ошибок, отображаемых пользователю в UI.
+ */
 enum class UiError {
     NETWORK,
     TIMEOUT,
@@ -14,6 +17,9 @@ enum class UiError {
     UNKNOWN
 }
 
+/**
+ * Сопоставляет выброшенное исключение с пользовательским [UiError].
+ */
 fun Throwable.toUiError(): UiError = when (this) {
     is DomainException -> error.toUiError()
     is SocketTimeoutException -> UiError.TIMEOUT
@@ -21,6 +27,9 @@ fun Throwable.toUiError(): UiError = when (this) {
     else -> UiError.UNKNOWN
 }
 
+/**
+ * Сопоставляет доменную ошибку с пользовательским [UiError].
+ */
 fun DomainError.toUiError(): UiError = when (type) {
     DomainErrorType.NETWORK -> UiError.NETWORK
     DomainErrorType.TIMEOUT -> UiError.TIMEOUT
@@ -28,6 +37,9 @@ fun DomainError.toUiError(): UiError = when (type) {
     else -> UiError.UNKNOWN
 }
 
+/**
+ * Возвращает строковый ресурс с описанием этой ошибки.
+ */
 fun UiError.messageRes(): Int = when (this) {
     UiError.NETWORK -> R.string.error_network
     UiError.TIMEOUT -> R.string.error_timeout

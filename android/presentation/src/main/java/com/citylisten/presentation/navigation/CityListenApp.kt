@@ -56,6 +56,9 @@ import com.citylisten.presentation.story.StoryRoute as StoryScreenRoute
 import com.citylisten.presentation.ui.adaptive.LocalAppWindowLayout
 import com.citylisten.presentation.walk.WalkRoute as WalkScreenRoute
 
+/**
+ * Оболочка приложения с верхнеуровневой навигацией через нижнюю панель или боковую панель вокруг NavHost.
+ */
 @Composable
 fun CityListenApp(
     startDestination: Any = WalkRoute

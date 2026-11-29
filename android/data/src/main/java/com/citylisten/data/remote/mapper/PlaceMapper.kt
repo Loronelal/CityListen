@@ -27,6 +27,11 @@ private val EXCLUDED_BUILDINGS = setOf(
     "construction", "garage", "garages", "roof", "shed"
 )
 
+/**
+ * Преобразует элемент Overpass в доменную модель [Place], выбирая локализованное имя и
+ * факты, а также отфильтровывая повседневные объекты.
+ * Возвращает null, если у элемента нет пригодного имени или координат.
+ */
 fun OverpassElementDto.toPlace(language: String = "ru"): Place? {
     val tags = tags
     if (tags.isEmpty()) return null
@@ -208,6 +213,9 @@ private fun String.toMaterialWord(english: Boolean): String = when (lowercase())
     else -> this
 }
 
+/**
+ * Возвращает приоритет места по его типу и тегам: меньшие значения означают большую значимость.
+ */
 fun Place.priority(): Int = when {
     type == PlaceType.MONUMENT -> 0
     type == PlaceType.PARK -> 1
@@ -223,15 +231,18 @@ fun Place.priority(): Int = when {
 }
 
 /**
- * Rank for the place the walker is standing next to.
+ * Ранг для места, рядом с которым стоит гуляющий.
  *
- * Distance leads: a park 20 m away must win over a monument 100 m away, even
- * though a monument is a more "important" object. Priority gives a small bonus
- * measured in metres, so a monument right in front of the walker still wins.
+ * Расстояние важнее: парк в 20 м должен выигрывать у памятника в 100 м, даже
+ * если памятник — более «важный» объект. Приоритет даёт небольшую бонусную
+ * величину в метрах, поэтому памятник прямо перед гуляющим всё равно побеждает.
  */
 fun Place.rankScore(origin: GeoPoint): Double =
     origin.distanceTo(location) - priorityBonusMeters()
 
+/**
+ * Возвращает бонус в метрах на основе [priority] и дополнительный бонус для мест со статьёй Wikipedia.
+ */
 fun Place.priorityBonusMeters(): Double {
     val base = when (priority()) {
         0 -> 40.0

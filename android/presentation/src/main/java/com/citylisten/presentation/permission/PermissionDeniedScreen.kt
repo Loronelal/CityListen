@@ -38,6 +38,9 @@ import com.citylisten.presentation.components.ScrollableScreenColumn
 import com.citylisten.presentation.ui.theme.CityListenTheme
 import kotlinx.coroutines.launch
 
+/**
+ * Точка входа с состоянием, которая повторно проверяет разрешение при возобновлении и подключает [PermissionDeniedScreen].
+ */
 @Composable
 fun PermissionDeniedRoute(
     canAskAgain: Boolean,
@@ -67,6 +70,9 @@ fun PermissionDeniedRoute(
     )
 }
 
+/**
+ * Объясняет отказ в разрешении на местоположение и предлагает перейти в настройки, повторить попытку или вернуться назад.
+ */
 @Composable
 fun PermissionDeniedScreen(
     canAskAgain: Boolean,

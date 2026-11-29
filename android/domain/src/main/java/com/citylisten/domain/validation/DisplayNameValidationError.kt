@@ -1,8 +1,8 @@
 package com.citylisten.domain.validation
 
 /**
- * Stable codes for display-name validation failures.
- * The presentation layer maps them to localized strings.
+ * Стабильные коды ошибок валидации отображаемого имени.
+ * Слой представления сопоставляет их с локализованными строками.
  */
 enum class DisplayNameValidationError {
     EMPTY,

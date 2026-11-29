@@ -17,6 +17,9 @@ import androidx.compose.ui.unit.sp
 import com.citylisten.presentation.R
 import com.citylisten.presentation.ui.theme.CityListenTheme
 
+/**
+ * Небольшой бейдж, отмечающий контент, созданный офлайн из локальных данных.
+ */
 @Composable
 fun OfflineBadge(modifier: Modifier = Modifier) {
     val isDark = isSystemInDarkTheme()
@@ -43,6 +46,9 @@ fun OfflineBadge(modifier: Modifier = Modifier) {
     )
 }
 
+/**
+ * Предпросмотр бейджа офлайн-режима в светлой теме.
+ */
 @Preview(name = "OfflineBadge · Light", showBackground = true)
 @Composable
 fun OfflineBadgePreview() {

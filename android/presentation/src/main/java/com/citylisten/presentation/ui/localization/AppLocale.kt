@@ -10,12 +10,12 @@ import androidx.compose.ui.platform.LocalResources
 import java.util.Locale
 
 /**
- * Applies the language selected in settings without recreating the activity.
+ * Применяет выбранный в настройках язык без пересоздания Activity.
  *
- * [LocalConfiguration] and [LocalResources] are overridden, so every
- * `stringResource(...)` and configuration-aware formatter follows the choice at once.
- * [LocalContext] is intentionally left untouched: it keeps the Activity available for
- * permission APIs and `openAppSettings()`.
+ * [LocalConfiguration] и [LocalResources] переопределяются, поэтому каждый
+ * вызов `stringResource(...)` и учитывающий конфигурацию форматтер сразу следуют выбору.
+ * [LocalContext] намеренно оставлен без изменений: он сохраняет Activity доступным для
+ * API разрешений и `openAppSettings()`.
  */
 @Composable
 fun ProvideAppLocale(

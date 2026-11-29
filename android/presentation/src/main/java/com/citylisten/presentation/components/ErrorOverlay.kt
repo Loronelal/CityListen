@@ -17,6 +17,9 @@ import androidx.compose.ui.unit.dp
 import com.citylisten.presentation.R
 import com.citylisten.presentation.ui.theme.CityListenTheme
 
+/**
+ * Модальный диалог, который показывается при ошибке действия во время прогулки и предлагает повторить попытку или закрыть его.
+ */
 @Composable
 fun ErrorOverlayDialog(
     message: String,

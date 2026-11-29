@@ -21,10 +21,10 @@ import com.citylisten.domain.repository.TtsState
 import com.citylisten.presentation.R
 
 /**
- * Playback controls for a story narration.
+ * Элементы управления воспроизведением озвучки истории.
  *
- * The visible action set follows [state]: Listen while idle, Pause/Stop while
- * speaking and Resume/Stop while paused.
+ * Набор видимых действий зависит от [state]: «Слушать» в состоянии покоя, «Пауза»/«Стоп» при
+ * воспроизведении и «Продолжить»/«Стоп» на паузе.
  */
 @Composable
 fun NarrationControls(

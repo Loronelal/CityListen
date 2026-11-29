@@ -43,17 +43,20 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.Marker
 
+/**
+ * Один подписанный маркер, отображаемый на [PlaceMap].
+ */
 data class PlaceMapMarker(
     val point: GeoPoint,
     val label: String
 )
 
 /**
- * Real OpenStreetMap surface with a marker for the current place or for the
- * saved stories shown on the map screen.
+ * Настоящая карта OpenStreetMap с маркером текущего места или
+ * сохранённых историй, показанных на экране карты.
  *
- * The map is intentionally read-mostly: the walk screen follows the user, while
- * pinch-zoom and panning remain available for a closer look.
+ * Карта в основном предназначена для просмотра: экран прогулки следует за пользователем, а
+ * масштабирование жестами и панорамирование остаются доступны для подробного просмотра.
  */
 @Composable
 fun PlaceMap(

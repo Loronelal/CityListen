@@ -12,10 +12,16 @@ import com.citylisten.domain.result.DomainErrorType
 import com.citylisten.domain.result.DomainResult
 import javax.inject.Inject
 
+/**
+ * Репозиторий адресов, выполняющий обратное геокодирование координат через Nominatim.
+ */
 class NominatimAddressRepository @Inject constructor(
     private val api: NominatimApi
 ) : AddressRepository {
 
+    /**
+     * Преобразует точку в адрес, транслитерируя кириллические названия в английском режиме.
+     */
     override suspend fun reverseGeocode(
         point: GeoPoint,
         language: String

@@ -44,6 +44,9 @@ import com.citylisten.presentation.ui.sourceLabel
 import com.citylisten.presentation.ui.theme.CityListenTheme
 import java.time.Instant
 
+/**
+ * Точка входа экрана карты с состоянием; связывает ViewModel с [MapScreen].
+ */
 @Composable
 fun MapRoute(
     onBack: () -> Unit,
@@ -59,6 +62,9 @@ fun MapRoute(
     )
 }
 
+/**
+ * Показывает маркеры сохранённых историй на карте и самые свежие истории.
+ */
 @Composable
 fun MapScreen(
     uiState: MapUiState,

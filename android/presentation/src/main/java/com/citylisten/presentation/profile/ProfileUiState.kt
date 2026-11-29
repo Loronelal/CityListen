@@ -1,5 +1,8 @@
 package com.citylisten.presentation.profile
 
+/**
+ * Состояние редактирования профиля, включая загрузку, ошибку валидации и результат сохранения.
+ */
 data class ProfileUiState(
     val isLoading: Boolean = true,
     val displayName: String = "",

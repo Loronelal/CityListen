@@ -64,6 +64,9 @@ import com.citylisten.presentation.ui.messageRes
 import com.citylisten.presentation.ui.theme.CityListenTheme
 import java.time.Instant
 
+/**
+ * Точка входа экрана прогулки с состоянием; связывает состояние местоположения, адреса, места и озвучки с [WalkScreen].
+ */
 @Composable
 fun WalkRoute(
     onRequestPermission: () -> Unit,
@@ -110,6 +113,9 @@ fun WalkRoute(
     )
 }
 
+/**
+ * Экран прогулки с живой картой, историей ближайшего места, элементами управления озвучкой и действиями запуска и остановки прогулки.
+ */
 @Composable
 fun WalkScreen(
     uiState: WalkUiState,

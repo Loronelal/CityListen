@@ -33,6 +33,9 @@ import com.citylisten.presentation.ui.timeLabel
 import com.citylisten.presentation.ui.theme.CityListenTheme
 import java.time.Instant
 
+/**
+ * Точка входа экрана истории с состоянием; связывает состояние истории и озвучки с [StoryScreen].
+ */
 @Composable
 fun StoryRoute(
     onBack: () -> Unit,
@@ -51,6 +54,9 @@ fun StoryRoute(
     )
 }
 
+/**
+ * Показывает сохранённую историю с элементами управления озвучкой или состояние «не найдено».
+ */
 @Composable
 fun StoryScreen(
     uiState: StoryUiState,

@@ -11,6 +11,10 @@ private val GENERIC_POI_VALUES = setOf(
     "theatre", "library", "townhall", "marketplace", "supermarket", "convenience"
 )
 
+/**
+ * Преобразует ответ Nominatim в доменную модель [Address], возвращая null, если отображаемое имя отсутствует.
+ * Обобщённые значения POI пропускаются в пользу осмысленного имени из отображаемого имени.
+ */
 fun NominatimResponseDto.toDomain(): Address? {
     val name = displayName.trim()
     if (name.isEmpty()) return null

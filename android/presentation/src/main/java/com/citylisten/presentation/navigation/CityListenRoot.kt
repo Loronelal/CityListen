@@ -24,6 +24,9 @@ import com.citylisten.presentation.ui.adaptive.toAppWindowLayout
 import com.citylisten.presentation.ui.localization.ProvideAppLocale
 import com.citylisten.presentation.ui.theme.CityListenTheme
 
+/**
+ * Корневой composable, применяющий тему, язык и раскладку окна, а затем показывающий приложение или онбординг.
+ */
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
 fun CityListenRoot(viewModel: AppViewModel = hiltViewModel()) {

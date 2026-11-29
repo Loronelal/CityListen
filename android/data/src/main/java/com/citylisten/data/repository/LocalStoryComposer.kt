@@ -8,14 +8,17 @@ import java.time.Instant
 import javax.inject.Inject
 
 /**
- * Builds a story from Wikipedia/OSM facts without an LLM.
+ * Собирает историю из фактов Wikipedia/OSM без участия LLM.
  *
- * Used as a fallback when the story service is unavailable. It keeps the core
- * walk flow useful: as long as place facts were loaded, narration still has
- * meaningful content. The text avoids inventing dates and events.
+ * Используется как запасной вариант, когда сервис историй недоступен. Он сохраняет
+ * полезность основного сценария прогулки: если факты о месте загружены, повествование
+ * остаётся содержательным. Текст не придумывает даты и события.
  */
 class LocalStoryComposer @Inject constructor() {
 
+    /**
+     * Составляет локализованную запасную историю из фактов места, полученных из OSM и Wikipedia.
+     */
     fun compose(place: Place, language: String): Story {
         val english = language.startsWith("en")
         val rawName = place.name?.takeIf { it.isNotBlank() }

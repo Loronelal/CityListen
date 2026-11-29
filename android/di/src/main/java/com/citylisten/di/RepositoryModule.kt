@@ -18,30 +18,51 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
+/**
+ * Модуль Hilt, связывающий интерфейсы репозиториев с их singleton-реализациями уровня данных.
+ */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class RepositoryModule {
 
+    /**
+     * Связывает [StoryRepositoryImpl] с singleton [StoryRepository].
+     */
     @Binds
     @Singleton
     abstract fun bindStoryRepository(impl: StoryRepositoryImpl): StoryRepository
 
+    /**
+     * Связывает [PlaceRepositoryImpl] с singleton [PlaceRepository].
+     */
     @Binds
     @Singleton
     abstract fun bindPlaceRepository(impl: PlaceRepositoryImpl): PlaceRepository
 
+    /**
+     * Связывает [SettingsRepositoryImpl] с singleton [SettingsRepository].
+     */
     @Binds
     @Singleton
     abstract fun bindSettingsRepository(impl: SettingsRepositoryImpl): SettingsRepository
 
+    /**
+     * Связывает [AndroidLocationRepository] с singleton [LocationRepository].
+     */
     @Binds
     @Singleton
     abstract fun bindLocationRepository(impl: AndroidLocationRepository): LocationRepository
 
+    /**
+     * Связывает [NominatimAddressRepository] с singleton [AddressRepository].
+     */
     @Binds
     @Singleton
     abstract fun bindAddressRepository(impl: NominatimAddressRepository): AddressRepository
 
+    /**
+     * Связывает [AndroidTtsRepository] с singleton [TtsRepository].
+     */
     @Binds
     @Singleton
     abstract fun bindTtsRepository(impl: AndroidTtsRepository): TtsRepository

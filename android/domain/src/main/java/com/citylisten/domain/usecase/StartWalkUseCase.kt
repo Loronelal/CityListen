@@ -11,11 +11,18 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import javax.inject.Inject
 
+/**
+ * Потоково передаёт обновления местоположения во время прогулки, пока пользователь дал согласие на геолокацию.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class StartWalkUseCase @Inject constructor(
     private val locationRepository: LocationRepository,
     private val settingsRepository: SettingsRepository
 ) {
+    /**
+     * Передаёт обновления местоположения, пока согласие действует; ничего не передаёт
+     * при отзыве согласия и выбрасывает [LocationUnavailableException], когда геолокация недоступна.
+     */
     operator fun invoke(): Flow<GeoPoint> =
         settingsRepository.observeLocationConsent()
             .flatMapLatest { consent ->

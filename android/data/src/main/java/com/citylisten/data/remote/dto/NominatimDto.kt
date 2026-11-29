@@ -3,6 +3,9 @@ package com.citylisten.data.remote.dto
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+/**
+ * Ответ обратного геокодирования Nominatim с отображаемым именем и структурированным адресом.
+ */
 @Serializable
 data class NominatimResponseDto(
     @SerialName("display_name") val displayName: String = "",
@@ -10,6 +13,9 @@ data class NominatimResponseDto(
     val error: String? = null
 )
 
+/**
+ * Структурированные компоненты адреса, возвращаемые Nominatim.
+ */
 @Serializable
 data class NominatimAddressDto(
     val road: String? = null,

@@ -26,6 +26,9 @@ import androidx.compose.ui.unit.dp
 import com.citylisten.presentation.R
 import com.citylisten.presentation.ui.theme.CityListenTheme
 
+/**
+ * Карточка предпросмотра истории с бейджем офлайн-режима и элементами управления озвучкой.
+ */
 @Composable
 fun StoryCard(
     title: String,
@@ -106,6 +109,9 @@ fun StoryCard(
     }
 }
 
+/**
+ * Предпросмотр [StoryCard] в светлой теме.
+ */
 @Preview(name = "StoryCard · Light", showBackground = true)
 @Composable
 fun StoryCardPreview() {

@@ -42,6 +42,10 @@ import java.net.SocketTimeoutException
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
+/**
+ * Управляет процессом прогулки: отслеживает местоположение пользователя, выполняет его обратное геокодирование,
+ * обнаруживает ближайшие места, генерирует их истории и озвучивает их.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class WalkViewModel @Inject constructor(
@@ -84,9 +88,9 @@ class WalkViewModel @Inject constructor(
     }
 
     /**
-     * The address and the story are generated in the selected language. When the
-     * walker changes the language mid-walk, the old Russian address and story
-     * must not stay on screen next to English labels.
+     * Адрес и история генерируются на выбранном языке. Когда
+     * пользователь меняет язык во время прогулки, адрес и история на русском
+     * не должны оставаться на экране рядом с английскими подписями.
      */
     private fun refreshForLanguage() {
         speakStoryUseCase.stop()
@@ -100,6 +104,9 @@ class WalkViewModel @Inject constructor(
         detectPlace(point)
     }
 
+    /**
+     * Последняя сохранённая история и флаг согласия на местоположение.
+     */
     val uiState: StateFlow<WalkUiState> = retryTrigger
         .flatMapLatest {
             combine(
@@ -121,12 +128,24 @@ class WalkViewModel @Inject constructor(
             initialValue = WalkUiState.Loading
         )
 
+    /**
+     * Текущее состояние прогулки и местоположения.
+     */
     val locationState: StateFlow<WalkLocationUiState> = _locationState.asStateFlow()
 
+    /**
+     * Текущее состояние обратного геокодирования адреса.
+     */
     val addressState: StateFlow<WalkAddressUiState> = _addressState.asStateFlow()
 
+    /**
+     * Текущее состояние обнаружения ближайшего места и генерации истории.
+     */
     val placeState: StateFlow<WalkPlaceUiState> = _placeState.asStateFlow()
 
+    /**
+     * Текущее состояние воспроизведения озвучки.
+     */
     val narrationState: StateFlow<TtsState> = speakStoryUseCase.observeState()
         .stateIn(
             scope = viewModelScope,
@@ -134,6 +153,9 @@ class WalkViewModel @Inject constructor(
             initialValue = TtsState.IDLE
         )
 
+    /**
+     * Озвучивает текущую готовую или последнюю показанную историю.
+     */
     fun playStory() {
         val story = when (val placeState = _placeState.value) {
             is WalkPlaceUiState.Ready -> placeState.story
@@ -144,12 +166,24 @@ class WalkViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Приостанавливает текущую озвучку.
+     */
     fun pauseStory() = speakStoryUseCase.pause()
 
+    /**
+     * Возобновляет приостановленную озвучку.
+     */
     fun resumeStory() = speakStoryUseCase.resume()
 
+    /**
+     * Останавливает озвучку и сбрасывает её в начало.
+     */
     fun stopStory() = speakStoryUseCase.stop()
 
+    /**
+     * Начинает отслеживание местоположения устройства.
+     */
     fun startWalk() {
         if (_locationState.value.isWalking) return
 
@@ -157,6 +191,9 @@ class WalkViewModel @Inject constructor(
         subscribeToLocation()
     }
 
+    /**
+     * Приостанавливает обновление местоположения, сохраняя сеанс прогулки активным.
+     */
     fun pauseWalk() {
         if (!_locationState.value.isWalking) return
 
@@ -164,6 +201,9 @@ class WalkViewModel @Inject constructor(
         locationJob = null
     }
 
+    /**
+     * Возобновляет обновление местоположения после паузы.
+     */
     fun resumeWalk() {
         if (!_locationState.value.isWalking || locationJob != null) return
 
@@ -171,6 +211,9 @@ class WalkViewModel @Inject constructor(
         subscribeToLocation()
     }
 
+    /**
+     * Завершает прогулку, отменяет незавершённую работу и очищает состояние истории, адреса и местоположения.
+     */
     fun stopWalk() {
         locationJob?.cancel()
         locationJob = null
@@ -192,6 +235,9 @@ class WalkViewModel @Inject constructor(
         speakStoryUseCase.stop()
     }
 
+    /**
+     * Повторно запускает обнаружение места по текущему местоположению.
+     */
     fun retryPlace() {
         val point = _locationState.value.point ?: return
         lastDetectedPoint = null
@@ -301,11 +347,11 @@ class WalkViewModel @Inject constructor(
     }
 
     /**
-     * Audio-guide place built from the reverse-geocoded address.
+     * Место для аудиогида, построенное по адресу из обратного геокодирования.
      *
-     * An ordinary house is still worth talking about: the story says what the
-     * building is and which named places are nearby. For a named address POI
-     * (a school, hospital, monument) the place keeps its own name and type.
+     * Обычный дом тоже заслуживает рассказа: в истории говорится, чем
+     * является здание и какие именованные места находятся рядом. Для именованного POI адреса
+     * (школа, больница, памятник) место сохраняет собственное имя и тип.
      */
     private suspend fun generateAddressPlace(point: GeoPoint, address: Address) {
         pendingAddressFallbackPoint = null
@@ -443,9 +489,9 @@ class WalkViewModel @Inject constructor(
     }
 
     /**
-     * Add what else is around the walker. A monument with an article already
-     * has rich material; a plain building or a small institution benefits from
-     * "Рядом: школа, парк, остановка" facts.
+     * Добавляет сведения о том, что ещё находится рядом с гуляющим. У памятника со статьёй уже
+     * есть богатый материал; обычному зданию или небольшому учреждению полезны
+     * факты вида «Рядом: школа, парк, остановка».
      */
     private fun Place.withNearbyContext(nearby: List<Place>, point: GeoPoint): Place {
         if (tags["wikipedia"] != null || nearby.isEmpty()) return this
@@ -462,11 +508,17 @@ class WalkViewModel @Inject constructor(
         return copy(facts = facts + extra)
     }
 
+    /**
+     * Повторно выполняет обратное геокодирование для последней запрошенной точки.
+     */
     fun retryAddress() {
         val point = pendingPoint ?: return
         requestAddress(point)
     }
 
+    /**
+     * Повторно загружает последнюю историю и согласие на местоположение после ошибки.
+     */
     fun retry() {
         retryTrigger.update { attempt -> attempt + 1 }
     }
@@ -491,10 +543,25 @@ class WalkViewModel @Inject constructor(
     }
 
     companion object {
+        /**
+         * Как долго потоки состояния остаются подписанными после того, как экран перестаёт собирать данные.
+         */
         const val STOP_TIMEOUT_MILLIS = 5_000L
+        /**
+         * Минимальное перемещение до повторного запроса адреса.
+         */
         const val ADDRESS_REFRESH_METERS = 100.0
+        /**
+         * Минимальное перемещение до повторного запуска обнаружения места.
+         */
         const val PLACE_REFRESH_METERS = 40.0
+        /**
+         * Радиус сбора фактов о ближайших местах для сгенерированных историй.
+         */
         const val NEIGHBORHOOD_RADIUS_METERS = 600
+        /**
+         * Расстояние, в пределах которого обнаруженное здание считается текущим местоположением пользователя.
+         */
         const val ON_SITE_BUILDING_RADIUS_METERS = 50.0
         private const val MAX_NEARBY_FACTS = 3
         private const val DEFAULT_LANGUAGE = "ru"

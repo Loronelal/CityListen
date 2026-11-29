@@ -57,6 +57,9 @@ import com.citylisten.presentation.components.ScreenHeader
 import com.citylisten.presentation.permission.hasLocationPermission
 import com.citylisten.presentation.ui.theme.CityListenTheme
 
+/**
+ * Точка входа настроек с состоянием; связывает ViewModel и проверки разрешений с [SettingsScreen].
+ */
 @Composable
 fun SettingsRoute(
     onBack: () -> Unit,
@@ -86,6 +89,9 @@ fun SettingsRoute(
     )
 }
 
+/**
+ * Список настроек профиля, языка, темы, доступа к местоположению и версии приложения.
+ */
 @Composable
 fun SettingsScreen(
     uiState: SettingsUiState,

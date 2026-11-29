@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/**
+ * Загружает запрошенную историю и управляет её озвучкой через text-to-speech.
+ */
 @HiltViewModel
 class StoryViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -24,9 +27,15 @@ class StoryViewModel @Inject constructor(
 
     private val storyId: String? = savedStateHandle[STORY_ID_ARG]
 
+    /**
+     * Текущее состояние подробностей истории.
+     */
     private val _uiState = MutableStateFlow<StoryUiState>(StoryUiState.Loading)
     val uiState: StateFlow<StoryUiState> = _uiState.asStateFlow()
 
+    /**
+     * Текущее состояние воспроизведения озвучки.
+     */
     val narrationState: StateFlow<TtsState> = speakStoryUseCase.observeState()
         .stateIn(
             scope = viewModelScope,
@@ -46,6 +55,9 @@ class StoryViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Начинает озвучку загруженной истории.
+     */
     fun playStory() {
         val story = (uiState.value as? StoryUiState.Content)?.story ?: return
         viewModelScope.launch {
@@ -53,17 +65,32 @@ class StoryViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Приостанавливает текущую озвучку.
+     */
     fun pauseStory() = speakStoryUseCase.pause()
 
+    /**
+     * Возобновляет приостановленную озвучку.
+     */
     fun resumeStory() = speakStoryUseCase.resume()
 
+    /**
+     * Останавливает озвучку и сбрасывает её в начало.
+     */
     fun stopStory() = speakStoryUseCase.stop()
 
+    /**
+     * Останавливает озвучку при уничтожении ViewModel.
+     */
     override fun onCleared() {
         speakStoryUseCase.stop()
     }
 
     companion object {
+        /**
+         * Ключ SavedStateHandle с id истории для загрузки.
+         */
         const val STORY_ID_ARG = "storyId"
         private const val STOP_TIMEOUT_MILLIS = 5_000L
     }

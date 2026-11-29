@@ -1,15 +1,18 @@
 package com.citylisten.data.text
 
 /**
- * Minimal Russian-to-Latin transliteration for English UI text.
+ * Минимальная транслитерация с русского на латиницу для англоязычного интерфейса.
  *
- * OSM and Nominatim often have no English name for a street or a small
- * monument. Showing Cyrillic in an otherwise English screen is a visible
- * language leak, so English mode transliterates the remaining proper names.
- * This is not a translation: it only makes them readable in Latin letters.
+ * В OSM и Nominatim часто нет английского названия улицы или небольшого
+ * памятника. Показ кириллицы на английском экране заметно нарушает
+ * языковую целостность, поэтому английский режим транслитерирует оставшиеся имена собственные.
+ * Это не перевод: транслитерация лишь делает их читаемыми латинскими буквами.
  */
 fun String.hasCyrillic(): Boolean = any { it in '\u0400'..'\u04FF' }
 
+/**
+ * Транслитерирует кириллические символы в латиницу, оставляя остальные символы без изменений.
+ */
 fun String.transliterateCyrillic(): String {
     if (!hasCyrillic()) return this
     val result = StringBuilder(length)

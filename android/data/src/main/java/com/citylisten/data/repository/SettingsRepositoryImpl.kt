@@ -17,6 +17,9 @@ import javax.inject.Singleton
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
+/**
+ * Реализация [SettingsRepository] на основе DataStore для пользовательских настроек.
+ */
 @Singleton
 class SettingsRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context
@@ -30,36 +33,57 @@ class SettingsRepositoryImpl @Inject constructor(
         val PROFILE_NAME = stringPreferencesKey("profile_name")
     }
 
+    /**
+     * Наблюдает за тем, дал ли пользователь согласие на геолокацию.
+     */
     override fun observeLocationConsent(): Flow<Boolean> {
         return context.dataStore.data.map { prefs ->
             prefs[Keys.CONSENT] ?: false
         }
     }
 
+    /**
+     * Сохраняет согласие пользователя на геолокацию.
+     */
     override suspend fun setLocationConsent(consent: Boolean) {
         context.dataStore.edit { it[Keys.CONSENT] = consent }
     }
 
+    /**
+     * Наблюдает за выбранным языком интерфейса, по умолчанию русским.
+     */
     override fun observeLanguage(): Flow<String> {
         return context.dataStore.data.map { prefs ->
             prefs[Keys.LANGUAGE] ?: "ru"
         }
     }
 
+    /**
+     * Сохраняет выбранный язык интерфейса.
+     */
     override suspend fun setLanguage(language: String) {
         context.dataStore.edit { it[Keys.LANGUAGE] = language }
     }
 
+    /**
+     * Наблюдает за тем, завершён ли онбординг.
+     */
     override fun observeOnboardingCompleted(): Flow<Boolean> {
         return context.dataStore.data.map { prefs ->
             prefs[Keys.ONBOARDING_COMPLETED] ?: false
         }
     }
 
+    /**
+     * Сохраняет флаг завершения онбординга.
+     */
     override suspend fun setOnboardingCompleted(completed: Boolean) {
         context.dataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
     }
 
+    /**
+     * Наблюдает за выбранным режимом темы, по умолчанию системным.
+     */
     override fun observeThemeMode(): Flow<ThemeMode> {
         return context.dataStore.data.map { prefs ->
             ThemeMode.entries.firstOrNull { it.name == prefs[Keys.THEME_MODE] }
@@ -67,16 +91,25 @@ class SettingsRepositoryImpl @Inject constructor(
         }
     }
 
+    /**
+     * Сохраняет выбранный режим темы.
+     */
     override suspend fun setThemeMode(mode: ThemeMode) {
         context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
     }
 
+    /**
+     * Наблюдает за сохранённым именем профиля.
+     */
     override fun observeProfileName(): Flow<String> {
         return context.dataStore.data.map { prefs ->
             prefs[Keys.PROFILE_NAME] ?: ""
         }
     }
 
+    /**
+     * Сохраняет имя профиля.
+     */
     override suspend fun setProfileName(name: String) {
         context.dataStore.edit { it[Keys.PROFILE_NAME] = name }
     }

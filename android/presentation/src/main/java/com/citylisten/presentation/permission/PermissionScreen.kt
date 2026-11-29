@@ -43,6 +43,9 @@ import com.citylisten.presentation.components.ScrollableScreenColumn
 import com.citylisten.presentation.ui.theme.CityListenTheme
 import kotlinx.coroutines.launch
 
+/**
+ * Запрашивает разрешение на местоположение, сохраняет согласие пользователя и сообщает результат.
+ */
 @Composable
 fun PermissionRoute(
     onGranted: () -> Unit,
@@ -95,6 +98,9 @@ fun PermissionRoute(
     )
 }
 
+/**
+ * Экран обоснования, который запрашивает доступ к местоположению или позволяет пропустить этот шаг.
+ */
 @Composable
 fun PermissionScreen(
     onAllow: () -> Unit,

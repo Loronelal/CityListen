@@ -6,6 +6,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
+/**
+ * Векторная иконка действия паузы озвучки.
+ */
 val PauseIcon: ImageVector by lazy {
     ImageVector.Builder(
         name = "Pause",
@@ -29,6 +32,9 @@ val PauseIcon: ImageVector by lazy {
     }.build()
 }
 
+/**
+ * Векторная иконка действия остановки озвучки.
+ */
 val StopIcon: ImageVector by lazy {
     ImageVector.Builder(
         name = "Stop",

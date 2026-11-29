@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/**
+ * Загружает сохранённый профиль, проверяет и сохраняет изменения отображаемого имени.
+ */
 @HiltViewModel
 class ProfileViewModel @Inject constructor(
     private val observeProfile: ObserveProfileUseCase,
@@ -39,6 +42,9 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Обновляет редактируемое отображаемое имя и сбрасывает предыдущие результаты валидации.
+     */
     fun onNameChange(name: String) {
         _uiState.update {
             it.copy(
@@ -50,6 +56,9 @@ class ProfileViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Проверяет и сохраняет текущее отображаемое имя.
+     */
     fun save() {
         if (_uiState.value.isSaving) return
         viewModelScope.launch {

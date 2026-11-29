@@ -8,10 +8,17 @@ import com.citylisten.domain.result.DomainErrorType
 import com.citylisten.domain.result.DomainException
 import com.citylisten.domain.result.DomainResult
 
+/**
+ * Создаёт рассказ о месте, используя корректный кеш и сохраняя новые результаты.
+ */
 class GenerateStoryUseCase(
     private val storyRepository: StoryRepository,
     private val enrichPlaceUseCase: EnrichPlaceUseCase
 ) {
+    /**
+     * Возвращает кешированный или новый рассказ о [place] для языка [language], сначала
+     * дополняя место; при неудачной генерации возвращает кешированный рассказ или ошибку.
+     */
     suspend operator fun invoke(place: Place, language: String): DomainResult<Story> {
         val cached = storyRepository.getCached(place.id, language)
         // A cached LLM story is stable. A cached local fallback is not: retry

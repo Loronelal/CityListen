@@ -4,6 +4,9 @@ import com.citylisten.domain.model.GeoPoint
 import com.citylisten.domain.model.Story
 import java.time.Instant
 
+/**
+ * Преобразует сохранённую сущность истории в доменную модель [Story], восстанавливая координаты, если они есть.
+ */
 fun StoryEntity.toDomain(): Story = Story(
     id = id,
     placeId = placeId,
@@ -19,6 +22,9 @@ fun StoryEntity.toDomain(): Story = Story(
     }
 )
 
+/**
+ * Преобразует доменную модель [Story] в сохраняемую сущность с текущей версией кэша.
+ */
 fun Story.toEntity(): StoryEntity = StoryEntity(
     id = id,
     placeId = placeId,

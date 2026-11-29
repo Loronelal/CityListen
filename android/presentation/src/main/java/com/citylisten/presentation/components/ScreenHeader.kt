@@ -16,6 +16,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.citylisten.presentation.R
 
+/**
+ * Компактный заголовок экрана с кнопкой «Назад» и названием.
+ */
 @Composable
 fun ScreenHeader(
     title: String,

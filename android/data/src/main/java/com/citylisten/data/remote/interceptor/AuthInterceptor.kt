@@ -5,9 +5,15 @@ import okhttp3.Interceptor
 import okhttp3.Response
 import javax.inject.Inject
 
+/**
+ * Перехватчик OkHttp, добавляющий анонимный bearer-токен к запросам к бэкенду.
+ */
 class AuthInterceptor @Inject constructor(
     private val tokenProvider: TokenProvider
 ) : Interceptor {
+    /**
+     * Добавляет заголовок Authorization, если запрос не направлен на эндпоинт аутентификации.
+     */
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
 

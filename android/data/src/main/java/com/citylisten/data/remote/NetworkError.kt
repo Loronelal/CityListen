@@ -7,6 +7,9 @@ import retrofit2.HttpException
 import java.io.IOException
 import java.net.SocketTimeoutException
 
+/**
+ * Выполняет приостанавливаемый сетевой вызов и преобразует ошибки в [DomainResult.Failure] с понятным пользователю сообщением.
+ */
 suspend fun <T> safeApiCall(block: suspend () -> T): DomainResult<T> {
     return try {
         DomainResult.Success(block())

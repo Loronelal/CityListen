@@ -4,11 +4,14 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 /**
- * Bumped when story generation starts using new place data, so old cached
- * stories are ignored and regenerated. History rows stay available.
+ * Увеличивается, когда генерация историй начинает использовать новые данные
+ * места; старые кэшированные истории игнорируются и создаются заново. Записи истории остаются доступными.
  */
 const val STORY_CACHE_VERSION = 3
 
+/**
+ * Сущность Room для истории, сохранённой в локальной истории или кэше.
+ */
 @Entity(tableName = "stories")
 data class StoryEntity(
     @PrimaryKey val id: String,

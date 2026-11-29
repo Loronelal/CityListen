@@ -5,6 +5,10 @@ import com.citylisten.domain.model.GeoPoint
 import com.citylisten.domain.model.Story
 import java.time.Instant
 
+/**
+ * Преобразует DTO истории с бэкенда в доменную модель [Story], прикрепляя указанное местоположение
+ * и заменяя некорректные отметки времени текущим временем.
+ */
 fun StoryDto.toDomain(location: GeoPoint? = null): Story = Story(
     id = id,
     placeId = placeId,

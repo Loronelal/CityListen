@@ -21,12 +21,18 @@ import kotlinx.coroutines.flow.callbackFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * Реализация [LocationRepository] для Android на базе Fused Location Provider.
+ */
 @Singleton
 class AndroidLocationRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val client: FusedLocationProviderClient
 ) : LocationRepository {
 
+    /**
+     * Возвращает true, если на устройстве включена геолокация по GPS или сети.
+     */
     override fun isLocationAvailable(): Boolean {
         val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             ?: return false
@@ -34,6 +40,9 @@ class AndroidLocationRepository @Inject constructor(
             manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
     }
 
+    /**
+     * Передаёт местоположение устройства через Flow и завершается ошибкой, если нет разрешения или геолокация недоступна.
+     */
     @SuppressLint("MissingPermission")
     override fun observeLocation(): Flow<GeoPoint> = callbackFlow {
         val callback = object : LocationCallback() {

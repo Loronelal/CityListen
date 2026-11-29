@@ -51,6 +51,9 @@ private val SunsetColorScheme = darkColorScheme(
     onError = OnPrimaryDark
 )
 
+/**
+ * Применяет цветовую схему и типографику CityListen к [content].
+ */
 @Composable
 fun CityListenTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),

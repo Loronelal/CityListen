@@ -6,11 +6,14 @@ import com.citylisten.domain.result.DomainResult
 import javax.inject.Inject
 
 /**
- * Validates the display name of the local guest profile.
- * Returns the normalized name (trimmed, single spaces) on success.
+ * Проверяет отображаемое имя локального гостевого профиля.
+ * При успехе возвращает нормализованное имя (без пробелов по краям, с одним пробелом между словами).
  */
 class DisplayNameValidator @Inject constructor() {
 
+    /**
+     * Проверяет и нормализует [rawName], возвращая имя без пробелов по краям или ошибку валидации.
+     */
     fun validate(rawName: String): DomainResult<String> {
         val name = rawName.trim().replace(MULTIPLE_SPACES_REGEX, " ")
         return when {

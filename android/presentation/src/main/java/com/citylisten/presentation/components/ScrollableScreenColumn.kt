@@ -14,8 +14,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 
 /**
- * Full-height column that keeps the layout intact when the font scale grows:
- * it fills the viewport for normal content and scrolls instead of clipping otherwise.
+ * Колонка на всю высоту, сохраняющая компоновку при увеличении масштаба шрифта:
+ * она заполняет область просмотра при обычном объёме контента и прокручивается вместо обрезки в остальных случаях.
  */
 @Composable
 fun ScrollableScreenColumn(

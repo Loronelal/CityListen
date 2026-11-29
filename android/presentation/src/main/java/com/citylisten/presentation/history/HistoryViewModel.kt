@@ -19,6 +19,9 @@ import kotlinx.coroutines.flow.update
 import java.time.ZoneId
 import javax.inject.Inject
 
+/**
+ * Загружает сохранённые истории и группирует их по дням, предоставляя [HistoryUiState] и возможность повторить попытку после ошибки.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HistoryViewModel @Inject constructor(
@@ -47,11 +50,17 @@ class HistoryViewModel @Inject constructor(
             initialValue = HistoryUiState.Loading
         )
 
+    /**
+     * Повторно загружает историю после ошибки.
+     */
     fun retry() {
         retryTrigger.update { attempt -> attempt + 1 }
     }
 
     companion object {
+        /**
+         * Как долго поток истории остаётся подписанным после того, как экран перестаёт собирать данные.
+         */
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }

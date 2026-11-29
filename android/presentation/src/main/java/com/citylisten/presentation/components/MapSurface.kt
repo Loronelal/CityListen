@@ -15,6 +15,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.citylisten.presentation.R
 
+/**
+ * Оформленная поверхность-заглушка для случаев, когда карта недоступна или ещё загружается.
+ */
 @Composable
 fun MapSurface(
     modifier: Modifier = Modifier,

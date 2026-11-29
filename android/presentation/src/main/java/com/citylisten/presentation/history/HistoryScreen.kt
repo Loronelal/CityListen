@@ -41,6 +41,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+/**
+ * Точка входа экрана истории с состоянием; связывает ViewModel с [HistoryScreen].
+ */
 @Composable
 fun HistoryRoute(
     onBack: () -> Unit,
@@ -58,6 +61,9 @@ fun HistoryRoute(
     )
 }
 
+/**
+ * Показывает сохранённые истории, сгруппированные по дням, с состояниями загрузки, пустого списка и ошибки.
+ */
 @Composable
 fun HistoryScreen(
     uiState: HistoryUiState,

@@ -6,25 +6,37 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
- * Layout buckets used by the app shell and screens.
+ * Категории раскладки, используемые оболочкой приложения и экранами.
  *
- * They are derived from the Material 3 [WindowSizeClass] once, at the activity level,
- * and shared through [LocalAppWindowLayout].
+ * Они один раз вычисляются из Material 3 [WindowSizeClass] на уровне Activity
+ * и передаются через [LocalAppWindowLayout].
  */
 enum class AppWindowLayout {
     COMPACT,
     MEDIUM,
     EXPANDED;
 
+    /**
+     * Должна ли раскладка использовать боковую панель навигации вместо нижней панели.
+     */
     val hasSideNavigation: Boolean
         get() = this != COMPACT
 
+    /**
+     * Достаточно ли окно широкое для планшетной раскладки.
+     */
     val isTablet: Boolean
         get() = this == EXPANDED
 }
 
+/**
+ * Предоставляет текущий [AppWindowLayout] дереву composable-функций.
+ */
 val LocalAppWindowLayout = staticCompositionLocalOf { AppWindowLayout.COMPACT }
 
+/**
+ * Сопоставляет класс ширины окна Material 3 с [AppWindowLayout].
+ */
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
 fun WindowSizeClass.toAppWindowLayout(): AppWindowLayout = when (widthSizeClass) {
     WindowWidthSizeClass.Compact -> AppWindowLayout.COMPACT

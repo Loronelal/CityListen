@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+/**
+ * Наблюдает за сохранёнными настройками и записывает изменения языка и темы.
+ */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     observeLanguage: ObserveLanguageUseCase,
@@ -46,12 +49,18 @@ class SettingsViewModel @Inject constructor(
         initialValue = SettingsUiState()
     )
 
+    /**
+     * Сохраняет код выбранного языка.
+     */
     fun setLanguage(language: String) {
         viewModelScope.launch {
             changeLanguage(language)
         }
     }
 
+    /**
+     * Сохраняет выбранный режим темы.
+     */
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
             updateThemeMode(mode)
@@ -59,6 +68,9 @@ class SettingsViewModel @Inject constructor(
     }
 
     companion object {
+        /**
+         * Как долго поток настроек остаётся подписанным после того, как экран перестаёт собирать данные.
+         */
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }

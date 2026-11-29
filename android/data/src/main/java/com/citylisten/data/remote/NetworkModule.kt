@@ -21,6 +21,9 @@ import retrofit2.Retrofit
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
+/**
+ * Модуль Hilt, предоставляющий JSON-сериализацию, клиенты OkHttp и Retrofit API.
+ */
 @Module
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
@@ -31,12 +34,18 @@ object NetworkModule {
     private const val NOMINATIM_USER_AGENT = "CityListen/1.0 (student project)"
     private const val PLACES_USER_AGENT = "CityListen/1.0 (student project; contact: student@example.com)"
 
+    /**
+     * Предоставляет нестрогий JSON-сериализатор, используемый всеми сетевыми API.
+     */
     @Provides @Singleton
     fun provideJson(): Json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     // AuthApi использует отдельный Retrofit без AuthInterceptor:
     // иначе TokenProvider -> AuthApi -> Retrofit -> OkHttp -> AuthInterceptor
     // образует цикл зависимостей в Hilt.
+    /**
+     * Предоставляет API аутентификации без перехватчика авторизации, чтобы избежать цикла зависимостей.
+     */
     @Provides @Singleton
     fun provideAuthApi(json: Json): AuthApi {
         return Retrofit.Builder()
@@ -47,6 +56,9 @@ object NetworkModule {
     }
 
     // Основной клиент (с AuthInterceptor)
+    /**
+     * Предоставляет общий клиент OkHttp с логированием, заголовками авторизации и тайм-аутами.
+     */
     @Provides @Singleton
     fun provideOkHttp(authInterceptor: AuthInterceptor): OkHttpClient {
         val logging = HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BODY }
@@ -59,6 +71,9 @@ object NetworkModule {
             .build()
     }
 
+    /**
+     * Предоставляет экземпляр Retrofit для основного бэкенда CityListen.
+     */
     @Provides @Singleton
     fun provideMainRetrofit(okHttp: OkHttpClient, json: Json): Retrofit {
         return Retrofit.Builder()
@@ -68,9 +83,15 @@ object NetworkModule {
             .build()
     }
 
+    /**
+     * Предоставляет API бэкенда CityListen.
+     */
     @Provides @Singleton
     fun provideCityListenApi(retrofit: Retrofit): CityListenApi = retrofit.create(CityListenApi::class.java)
 
+    /**
+     * Предоставляет API геокодирования Nominatim с обязательным User-Agent и сокращёнными тайм-аутами.
+     */
     @Provides @Singleton
     fun provideNominatimApi(json: Json): NominatimApi {
         val client = OkHttpClient.Builder()
@@ -93,6 +114,9 @@ object NetworkModule {
             .create(NominatimApi::class.java)
     }
 
+    /**
+     * Предоставляет клиент Overpass API для запроса ближайших объектов OpenStreetMap.
+     */
     @Provides @Singleton
     fun provideOverpassApi(json: Json): OverpassApi {
         return Retrofit.Builder()
@@ -103,6 +127,9 @@ object NetworkModule {
             .create(OverpassApi::class.java)
     }
 
+    /**
+     * Предоставляет клиент Wikipedia API для поиска статей и геопоиска.
+     */
     @Provides @Singleton
     fun provideWikipediaApi(json: Json): WikipediaApi {
         return Retrofit.Builder()

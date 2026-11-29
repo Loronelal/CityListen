@@ -6,7 +6,13 @@ import retrofit2.http.FormUrlEncoded
 import retrofit2.http.POST
 import retrofit2.http.Url
 
+/**
+ * Retrofit API для запросов к данным OpenStreetMap через Overpass.
+ */
 interface OverpassApi {
+    /**
+     * Выполняет запрос Overpass QL к указанному эндпоинту.
+     */
     @FormUrlEncoded
     @POST
     suspend fun query(

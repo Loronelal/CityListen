@@ -5,14 +5,20 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
+/**
+ * База данных Room для локально кэшированных и сохранённых историй.
+ */
 @Database(entities = [StoryEntity::class], version = 4, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
+    /**
+     * Возвращает DAO для доступа к сохранённым историям.
+     */
     abstract fun storyDao(): StoryDao
 
     companion object {
         /**
-         * Story coordinates are needed to draw saved stories on the map.
-         * Older stories keep null coordinates; they still open from history.
+         * Координаты историй нужны для отображения сохранённых историй на карте.
+         * У старых историй координаты остаются null; они по-прежнему открываются из истории.
          */
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -22,9 +28,9 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         /**
-         * Stories now record which content version produced them. Old rows stay
-         * in history but are not reused as a cache after the place data or the
-         * prompt changes.
+         * Теперь истории записывают версию контента, которой были созданы. Старые
+         * записи остаются в истории, но не переиспользуются как кэш после изменения
+         * данных места или промпта.
          */
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -35,9 +41,9 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         /**
-         * The prompt now produces neighborhood stories and factual institution
-         * descriptions. The schema is unchanged; bumping STORY_CACHE_VERSION
-         * makes old rows invisible to the cache so they are regenerated.
+         * Теперь промпт создаёт истории о районах и фактические описания
+         * учреждений. Схема не изменилась; увеличение STORY_CACHE_VERSION
+         * делает старые записи невидимыми для кэша, поэтому они создаются заново.
          */
         val MIGRATION_3_4 = object : Migration(3, 4) {
             override fun migrate(db: SupportSQLiteDatabase) {

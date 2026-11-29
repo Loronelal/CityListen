@@ -33,6 +33,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.citylisten.presentation.R
 
+/**
+ * Центрированный индикатор загрузки с коротким сообщением.
+ */
 @Composable
 fun LoadingState(
     message: String,
@@ -53,6 +56,9 @@ fun LoadingState(
     }
 }
 
+/**
+ * Универсальная панель пустого состояния с иконкой, поясняющим текстом и необязательным действием.
+ */
 @Composable
 fun EmptyState(
     icon: ImageVector,
@@ -112,6 +118,9 @@ fun EmptyState(
     }
 }
 
+/**
+ * Встроенный баннер ошибки с сообщением и кнопкой повтора.
+ */
 @Composable
 fun ErrorBanner(
     message: String,

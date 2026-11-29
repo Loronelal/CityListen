@@ -8,9 +8,16 @@ import com.citylisten.domain.result.DomainError
 import com.citylisten.domain.result.DomainErrorType
 import com.citylisten.domain.result.DomainResult
 
+/**
+ * Находит объекты интереса рядом с местоположением и оставляет самые релевантные.
+ */
 class DetectNearbyPlaceUseCase(
     private val placeRepository: PlaceRepository
 ) {
+    /**
+     * Возвращает до [MAX_PLACES] известных мест в радиусе [radiusMeters] от [point]
+     * с названиями для языка [language]; при неудачном поиске возвращает сетевую ошибку.
+     */
     suspend operator fun invoke(
         point: GeoPoint,
         language: String = "ru",

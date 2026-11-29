@@ -42,6 +42,9 @@ import com.citylisten.presentation.R
 import com.citylisten.presentation.components.ScreenHeader
 import com.citylisten.presentation.ui.theme.CityListenTheme
 
+/**
+ * Точка входа экрана профиля с состоянием; связывает ViewModel с [ProfileScreen].
+ */
 @Composable
 fun ProfileRoute(
     onBack: () -> Unit,
@@ -57,6 +60,9 @@ fun ProfileRoute(
     )
 }
 
+/**
+ * Позволяет гостевому пользователю изменить и сохранить отображаемое имя.
+ */
 @Composable
 fun ProfileScreen(
     uiState: ProfileUiState,

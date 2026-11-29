@@ -17,11 +17,11 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 /**
- * Generates stories with the backend LLM and falls back to local composition
- * from OSM/Wikipedia facts when the service is unavailable.
+ * Генерирует истории с помощью LLM на бэкенде и переходит к локальной сборке
+ * из фактов OSM/Wikipedia, когда сервис недоступен.
  *
- * The fallback is important for the core walk flow: a place story should still
- * play when the network is slow, the LLM is down or the user is offline.
+ * Запасной вариант важен для основного сценария прогулки: история места должна
+ * воспроизводиться, даже если сеть медленная, LLM недоступна или пользователь офлайн.
  */
 class StoryRepositoryImpl @Inject constructor(
     private val api: CityListenApi,
@@ -29,6 +29,9 @@ class StoryRepositoryImpl @Inject constructor(
     private val localStoryComposer: LocalStoryComposer
 ) : StoryRepository {
 
+    /**
+     * Генерирует историю удалённо с локальным запасным вариантом, затем сохраняет её в историю.
+     */
     override suspend fun generate(place: Place, language: String): Story {
         val story = remoteStory(place, language)
             ?: localStoryComposer.compose(place, language)
@@ -36,16 +39,25 @@ class StoryRepositoryImpl @Inject constructor(
         return story
     }
 
+    /**
+     * Сохраняет историю в локальном хранилище.
+     */
     override suspend fun save(story: Story) {
         storyDao.insert(story.toEntity())
     }
 
+    /**
+     * Возвращает кэшированную историю для места и языка с текущей версией кэша.
+     */
     override suspend fun getCached(placeId: String, language: String): Story? {
         return storyDao.getCached(placeId, language, STORY_CACHE_VERSION)
             ?.toDomain()
             ?.copy(cached = true)
     }
 
+    /**
+     * Наблюдает за историей, оставляя только самую новую историю для каждого места.
+     */
     override fun observeHistory(): Flow<List<Story>> {
         return storyDao.observeAll().map { entities ->
             // A place can be revisited and regenerated, especially when an old

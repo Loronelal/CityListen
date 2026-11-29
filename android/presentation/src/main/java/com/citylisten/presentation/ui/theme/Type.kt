@@ -6,6 +6,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
+/**
+ * Шкала типографики, используемая во всём приложении.
+ */
 val CityListenTypography = Typography(
     displayLarge = TextStyle(
         fontFamily = FontFamily.Default,

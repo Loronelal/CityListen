@@ -36,6 +36,9 @@ import com.citylisten.presentation.R
 import com.citylisten.presentation.components.ScrollableScreenColumn
 import com.citylisten.presentation.ui.theme.CityListenTheme
 
+/**
+ * Точка входа с состоянием, которая завершает онбординг и затем переходит к экрану прогулки.
+ */
 @Composable
 fun OnboardingRoute(
     onStartWalk: () -> Unit,
@@ -50,6 +53,9 @@ fun OnboardingRoute(
     OnboardingScreen(onStartWalk = viewModel::complete)
 }
 
+/**
+ * Приветственный экран, знакомящий с концепцией аудиогида, с действием запуска.
+ */
 @Composable
 fun OnboardingScreen(
     onStartWalk: () -> Unit,
