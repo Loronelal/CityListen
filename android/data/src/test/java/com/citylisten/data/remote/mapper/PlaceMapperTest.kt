@@ -1,6 +1,8 @@
 package com.citylisten.data.remote.mapper
 
 import com.citylisten.data.remote.dto.OverpassElementDto
+import com.citylisten.domain.model.GeoPoint
+import com.citylisten.domain.model.Place
 import com.citylisten.domain.model.PlaceType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -86,5 +88,47 @@ class PlaceMapperTest {
         assertNotNull(place)
         assertEquals(PlaceType.PARK, place!!.type)
         assertEquals(56.3, place.location.latitude, 0.0000001)
+    }
+
+    @Test
+    fun `nearby park outranks a monument a block away`() {
+        val origin = GeoPoint(56.3108606, 43.9334479)
+        val park = Place(
+            id = "osm:way/1",
+            name = "Парк имени 1 Мая",
+            type = PlaceType.PARK,
+            location = GeoPoint(56.3109000, 43.9335000),
+            tags = mapOf("leisure" to "park")
+        )
+        val monument = Place(
+            id = "osm:node/2",
+            name = "В. И. Ленину",
+            type = PlaceType.MONUMENT,
+            location = GeoPoint(56.3118000, 43.9334479),
+            tags = mapOf("historic" to "memorial")
+        )
+
+        assertTrue(park.rankScore(origin) < monument.rankScore(origin))
+    }
+
+    @Test
+    fun `monument at the walker outranks a park across the street`() {
+        val origin = GeoPoint(56.3108606, 43.9334479)
+        val monument = Place(
+            id = "osm:node/2",
+            name = "В. И. Ленину",
+            type = PlaceType.MONUMENT,
+            location = origin,
+            tags = mapOf("historic" to "memorial")
+        )
+        val park = Place(
+            id = "osm:way/1",
+            name = "Парк имени 1 Мая",
+            type = PlaceType.PARK,
+            location = GeoPoint(56.3118000, 43.9334479),
+            tags = mapOf("leisure" to "park")
+        )
+
+        assertTrue(monument.rankScore(origin) < park.rankScore(origin))
     }
 }

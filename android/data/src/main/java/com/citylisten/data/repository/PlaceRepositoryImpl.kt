@@ -5,6 +5,7 @@ import com.citylisten.data.remote.api.WikipediaApi
 import com.citylisten.data.remote.dto.WikipediaGeoSearchItemDto
 import com.citylisten.data.remote.dto.WikipediaSummaryDto
 import com.citylisten.data.remote.mapper.priority
+import com.citylisten.data.remote.mapper.rankScore
 import com.citylisten.data.remote.mapper.toPlace
 import com.citylisten.data.remote.safeApiCall
 import com.citylisten.domain.model.Fact
@@ -41,8 +42,8 @@ class PlaceRepositoryImpl @Inject constructor(
                         .mapNotNull { it.toPlace() }
                         .distinctBy { it.id }
                         .sortedWith(
-                            compareBy<Place> { it.priority() }
-                                .thenBy { point.distanceTo(it.location) }
+                            compareBy<Place> { it.rankScore(point) }
+                                .thenBy { it.priority() }
                         )
                     if (places.isNotEmpty()) return places
                 }
@@ -205,8 +206,8 @@ class PlaceRepositoryImpl @Inject constructor(
             .map { it.toPlace(language) }
             .distinctBy { it.id }
             .sortedWith(
-                compareBy<Place> { it.priority() }
-                    .thenBy { point.distanceTo(it.location) }
+                compareBy<Place> { it.rankScore(point) }
+                    .thenBy { it.priority() }
             )
             .take(MAX_PLACES)
     }

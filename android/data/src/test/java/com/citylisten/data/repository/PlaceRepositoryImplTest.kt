@@ -2,6 +2,7 @@ package com.citylisten.data.repository
 
 import com.citylisten.data.remote.api.OverpassApi
 import com.citylisten.data.remote.api.WikipediaApi
+import com.citylisten.data.remote.dto.OverpassCenterDto
 import com.citylisten.data.remote.dto.OverpassElementDto
 import com.citylisten.data.remote.dto.OverpassResponseDto
 import com.citylisten.data.remote.dto.WikipediaGeoSearchItemDto
@@ -54,8 +55,38 @@ class PlaceRepositoryImplTest {
     }
 
     @Test
-    fun `falls back to wikipedia geosearch when overpass mirrors fail`() = runTest {
-        coEvery { overpass.query(any(), any()) } throws IOException("overpass down")
+    fun `sorts a nearby park before a farther monument`() = runTest {
+        coEvery { overpass.query(any(), any()) } returns OverpassResponseDto(
+            elements = listOf(
+                OverpassElementDto(
+                    type = "node",
+                    id = 2,
+                    lat = point.latitude + 0.001,
+                    lon = point.longitude,
+                    tags = mapOf(
+                        "historic" to "memorial",
+                        "name" to "Памятник"
+                    )
+                ),
+                OverpassElementDto(
+                    type = "way",
+                    id = 1,
+                    center = OverpassCenterDto(point.latitude, point.longitude),
+                    tags = mapOf(
+                        "leisure" to "park",
+                        "name" to "Парк"
+                    )
+                )
+            )
+        )
+
+        val places = repository.findNearby(point, 200, "ru")
+
+        assertEquals("osm:way/1", places.first().id)
+    }
+
+    @Test
+    fun `falls back to wikipedia geosearch when overpass mirrors fail`() = runTest {        coEvery { overpass.query(any(), any()) } throws IOException("overpass down")
         coEvery { wikipedia.geoSearch(any()) } returns WikipediaGeoSearchResponseDto(
             query = WikipediaGeoSearchQueryDto(
                 geosearch = listOf(

@@ -166,3 +166,23 @@ fun Place.priority(): Int = when {
     tags["wikidata"] != null -> 8
     else -> 10
 }
+
+/**
+ * Rank for the place the walker is standing next to.
+ *
+ * Distance leads: a park 20 m away must win over a monument 100 m away, even
+ * though a monument is a more "important" object. Priority gives a small bonus
+ * measured in metres, so a monument right in front of the walker still wins.
+ */
+fun Place.rankScore(origin: GeoPoint): Double =
+    origin.distanceTo(location) - priorityBonusMeters()
+
+fun Place.priorityBonusMeters(): Double = when (priority()) {
+    0 -> 40.0
+    1 -> 35.0
+    2 -> 30.0
+    3, 4 -> 20.0
+    5, 6, 7 -> 15.0
+    8 -> 5.0
+    else -> 0.0
+}
