@@ -47,14 +47,14 @@ class CityListenSmokeTest {
 
     @Test
     fun mainScreensOpenAndMapRendersTiles() {
-        waitForText("Прогулка")
-        clickNavigation("Карта")
+        waitForAnyText("Прогулка", "Walk")
+        clickNavigation("Карта", "Map")
 
-        waitForText("Карта")
+        waitForAnyText("Карта", "Map")
         waitForText("© OpenStreetMap")
         assertTrue(
             "The map should show a real location button",
-            waitForContentDescription("Показать моё местоположение")
+            waitForAnyContentDescription("Показать моё местоположение", "Show my location")
         )
 
         val location = waitForLastKnownLocation()
@@ -71,9 +71,7 @@ class CityListenSmokeTest {
             val center = mapCenter() ?: return@waitUntil false
             abs(center.first) < 0.5 && abs(center.second) < 0.5
         }
-        composeRule.onAllNodesWithContentDescription("Показать моё местоположение")
-            .onFirst()
-            .performClick()
+        clickContentDescription("Показать моё местоположение", "Show my location")
         waitForMapCenter(location.latitude, location.longitude)
 
         Thread.sleep(MAP_TILE_WAIT_MILLIS)
@@ -91,20 +89,19 @@ class CityListenSmokeTest {
 
     @Test
     fun walkStartsStopsAndHistoryAndSettingsOpen() {
-        waitForText("Начать прогулку")
-        composeRule.onNodeWithText("Начать прогулку").performClick()
+        clickText("Начать прогулку", "Start walk")
         assertTrue(
             "Walking should start after the location fix",
-            waitForText("Остановить прогулку", timeoutMillis = 30_000)
+            waitForAnyText(30_000L, "Остановить прогулку", "Stop walk")
         )
-        composeRule.onNodeWithText("Остановить прогулку").performClick()
-        assertTrue(waitForText("Начать прогулку"))
+        clickText(30_000L, "Остановить прогулку", "Stop walk")
+        assertTrue(waitForAnyText("Начать прогулку", "Start walk"))
 
-        clickNavigation("История")
-        waitForText("История")
+        clickNavigation("История", "History")
+        waitForAnyText("История", "History")
 
-        clickNavigation("Настройки")
-        waitForText("Настройки")
+        clickNavigation("Настройки", "Settings")
+        waitForAnyText("Настройки", "Settings")
     }
 
     @SuppressLint("MissingPermission")
@@ -158,36 +155,57 @@ class CityListenSmokeTest {
         return null
     }
 
-    private fun clickNavigation(label: String) {
-        composeRule.waitUntil(timeoutMillis = 15_000) {
-            composeRule.onAllNodesWithText(label)
-                .filter(hasClickAction())
-                .fetchSemanticsNodes()
-                .isNotEmpty()
-        }
+    private fun clickNavigation(vararg labels: String) {
+        waitForAnyText(*labels)
+        val label = labels.first { hasText(it) }
         composeRule.onAllNodesWithText(label)
             .filter(hasClickAction())
             .onFirst()
             .performClick()
     }
 
-    private fun waitForText(text: String, timeoutMillis: Long = 15_000): Boolean {
-        composeRule.waitUntil(timeoutMillis) {
-            composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
-        }
-        composeRule.onAllNodesWithText(text).onFirst().assertExists()
+    private fun clickText(vararg labels: String) = clickText(15_000L, *labels)
+
+    private fun clickText(timeoutMillis: Long, vararg labels: String) {
+        waitForAnyText(timeoutMillis, *labels)
+        val label = labels.first { hasText(it) }
+        composeRule.onAllNodesWithText(label)
+            .filter(hasClickAction())
+            .onFirst()
+            .performClick()
+    }
+
+    private fun clickContentDescription(vararg descriptions: String) {
+        waitForAnyContentDescription(*descriptions)
+        val description = descriptions.first { hasContentDescription(it) }
+        composeRule.onAllNodesWithContentDescription(description)
+            .onFirst()
+            .performClick()
+    }
+
+    private fun hasText(text: String): Boolean =
+        composeRule.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+
+    private fun hasContentDescription(description: String): Boolean =
+        composeRule.onAllNodesWithContentDescription(description)
+            .fetchSemanticsNodes()
+            .isNotEmpty()
+
+    private fun waitForAnyText(vararg labels: String): Boolean =
+        waitForAnyText(15_000L, *labels)
+
+    private fun waitForAnyText(timeoutMillis: Long, vararg labels: String): Boolean {
+        composeRule.waitUntil(timeoutMillis) { labels.any { hasText(it) } }
         return true
     }
 
-    private fun waitForContentDescription(
-        description: String,
-        timeoutMillis: Long = 20_000
-    ): Boolean = runCatching {
-        composeRule.waitUntil(timeoutMillis) {
-            composeRule.onAllNodesWithContentDescription(description)
-                .fetchSemanticsNodes()
-                .isNotEmpty()
-        }
+    private fun waitForText(text: String, timeoutMillis: Long = 15_000): Boolean {
+        composeRule.waitUntil(timeoutMillis) { hasText(text) }
+        return true
+    }
+
+    private fun waitForAnyContentDescription(vararg descriptions: String): Boolean = runCatching {
+        composeRule.waitUntil(20_000) { descriptions.any { hasContentDescription(it) } }
         true
     }.getOrDefault(false)
 
