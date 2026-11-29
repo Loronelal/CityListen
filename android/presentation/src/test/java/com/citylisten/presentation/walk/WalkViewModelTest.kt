@@ -444,7 +444,7 @@ class WalkViewModelTest {
     }
 
     @Test
-    fun `address becomes a place when nothing is mapped nearby`() = runTest {
+    fun `bare address stays empty when nothing is mapped nearby`() = runTest {
         val point = GeoPoint(55.75, 37.61)
         val locationRepository = FakeLocationRepository()
         val viewModel = createViewModel(
@@ -458,12 +458,59 @@ class WalkViewModelTest {
         locationRepository.emit(point)
         advanceUntilIdle()
 
+        assertEquals(WalkPlaceUiState.Empty, viewModel.placeState.value)
+        viewModel.stopWalk()
+    }
+
+    @Test
+    fun `named address poi becomes a place when nothing is mapped nearby`() = runTest {
+        val point = GeoPoint(55.75, 37.61)
+        val locationRepository = FakeLocationRepository()
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(),
+            locationRepository = locationRepository,
+            addressRepository = FakeAddressRepository(
+                result = DomainResult.Success(FakeAddressRepository.POI_ADDRESS)
+            ),
+            placeRepository = FakePlaceRepository(nearbyPlaces = emptyList())
+        )
+
+        viewModel.startWalk()
+        runCurrent()
+        locationRepository.emit(point)
+        advanceUntilIdle()
+
         val state = viewModel.placeState.value
         assertTrue("state=$state", state is WalkPlaceUiState.Ready)
         assertEquals(
-            FakeAddressRepository.ADDRESS.shortName,
+            FakeAddressRepository.POI_ADDRESS.poiName,
             (state as WalkPlaceUiState.Ready).place.name
         )
+        viewModel.stopWalk()
+    }
+
+    @Test
+    fun `place search failure with a known address keeps the empty state`() = runTest {
+        val point = GeoPoint(55.75, 37.61)
+        val locationRepository = FakeLocationRepository()
+        val placeRepository = FakePlaceRepository(nearbyPlaces = emptyList())
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(),
+            locationRepository = locationRepository,
+            placeRepository = placeRepository
+        )
+
+        viewModel.startWalk()
+        runCurrent()
+        locationRepository.emit(point)
+        advanceUntilIdle()
+        assertEquals(WalkPlaceUiState.Empty, viewModel.placeState.value)
+
+        placeRepository.failure = IOException("offline")
+        viewModel.retryPlace()
+        advanceUntilIdle()
+
+        assertEquals(WalkPlaceUiState.Empty, viewModel.placeState.value)
         viewModel.stopWalk()
     }
 

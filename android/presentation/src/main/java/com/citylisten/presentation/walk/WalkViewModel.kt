@@ -218,7 +218,13 @@ class WalkViewModel @Inject constructor(
                 is DomainResult.Success -> {
                     _addressState.value = WalkAddressUiState.Content(result.data)
                     if (_placeState.value is WalkPlaceUiState.Empty) {
-                        pendingAddressFallbackPoint?.let { generateAddressPlace(it, result.data) }
+                        pendingAddressFallbackPoint?.let { point ->
+                            if (result.data.namedPoiName() != null) {
+                                generateAddressPlace(point, result.data)
+                            } else {
+                                pendingAddressFallbackPoint = null
+                            }
+                        }
                     }
                 }
                 is DomainResult.Failure ->
@@ -245,10 +251,16 @@ class WalkViewModel @Inject constructor(
                 }
                 is DomainResult.Failure -> {
                     val address = (_addressState.value as? WalkAddressUiState.Content)?.address
-                    if (address != null) {
-                        generateAddressPlace(point, address)
-                    } else {
-                        _placeState.value = WalkPlaceUiState.Error(result.error.toWalkError())
+                    when {
+                        address == null ->
+                            _placeState.value = WalkPlaceUiState.Error(result.error.toWalkError())
+                        address.namedPoiName() != null ->
+                            generateAddressPlace(point, address)
+                        else ->
+                            // The address is known, so the walker is not lost:
+                            // the honest "no known places" hint fits better than
+                            // a network error for a failed place lookup.
+                            _placeState.value = WalkPlaceUiState.Empty
                     }
                 }
             }
@@ -259,7 +271,11 @@ class WalkViewModel @Inject constructor(
         _placeState.value = WalkPlaceUiState.Empty
         val address = (_addressState.value as? WalkAddressUiState.Content)?.address
         if (address != null) {
-            generateAddressPlace(point, address)
+            if (address.namedPoiName() != null) {
+                generateAddressPlace(point, address)
+            } else {
+                pendingAddressFallbackPoint = null
+            }
         } else {
             pendingAddressFallbackPoint = point
         }
@@ -267,34 +283,26 @@ class WalkViewModel @Inject constructor(
 
     /**
      * Last-resort place from the reverse-geocoded address. Nominatim often
-     * knows the nearest named OSM feature (a monument, a park, a museum), so we
-     * prefer it over a bare address: a named place makes a much better story.
+     * knows the nearest named OSM feature (a monument, a park, a school).
+     * Only a named feature makes a useful story: a bare address would turn
+     * into generic filler, so the walk keeps the honest "no known places"
+     * hint instead.
      */
     private fun generateAddressPlace(point: GeoPoint, address: Address) {
+        val poiName = address.namedPoiName() ?: return
         pendingAddressFallbackPoint = null
-        val poiName = address.poiName?.takeIf { it.isNotBlank() }
-        val isPoi = poiName != null &&
-            !poiName.equals(address.road, ignoreCase = true) &&
-            !poiName.equals(address.city, ignoreCase = true)
-        val type = if (isPoi) address.poiType() else PlaceType.BUILDING
-        val name = if (isPoi) poiName else address.shortName
-        val id = if (isPoi) {
-            "nominatim:$poiName:${point.latitude},${point.longitude}"
-        } else {
-            "address:${address.shortName}"
-        }
+        val type = address.poiType()
+        val id = "nominatim:$poiName:${point.latitude},${point.longitude}"
         val tags = buildMap {
             address.road?.takeIf { it.isNotBlank() }?.let { put("addr:street", it) }
             address.houseNumber?.takeIf { it.isNotBlank() }?.let { put("addr:housenumber", it) }
             address.city?.takeIf { it.isNotBlank() }?.let { put("addr:city", it) }
             address.district?.takeIf { it.isNotBlank() }?.let { put("addr:district", it) }
-            if (isPoi) {
-                when (type) {
-                    PlaceType.MONUMENT -> put("historic", "memorial")
-                    PlaceType.PARK -> put("leisure", "park")
-                    PlaceType.STREET -> put("highway", "residential")
-                    else -> put("tourism", "attraction")
-                }
+            when (type) {
+                PlaceType.MONUMENT -> put("historic", "memorial")
+                PlaceType.PARK -> put("leisure", "park")
+                PlaceType.STREET -> put("highway", "residential")
+                else -> put("tourism", "attraction")
             }
         }
         val facts = buildList {
@@ -302,19 +310,23 @@ class WalkViewModel @Inject constructor(
             address.district?.takeIf { it.isNotBlank() }?.let {
                 add(Fact("Район: $it", FactSource.OSM))
             }
-            if (!isPoi && address.displayName.isNotBlank()) {
-                add(Fact("Ориентир: ${address.displayName}", FactSource.OSM))
-            }
         }
         val place = Place(
             id = id,
-            name = name,
+            name = poiName,
             type = type,
             location = point,
             facts = facts,
             tags = tags
         )
         generatePlaceStory(place)
+    }
+
+    private fun Address.namedPoiName(): String? {
+        val name = poiName?.takeIf { it.isNotBlank() } ?: return null
+        if (name.equals(road, ignoreCase = true)) return null
+        if (name.equals(city, ignoreCase = true)) return null
+        return name
     }
 
     private fun Address.poiType(): PlaceType = when (poiKind) {

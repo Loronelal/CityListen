@@ -110,6 +110,20 @@ class PlaceRepositoryImplTest {
     }
 
     @Test
+    fun `returns an empty list when overpass has no named places`() = runTest {
+        coEvery { overpass.query(any(), any()) } returns OverpassResponseDto(
+            elements = emptyList()
+        )
+        coEvery { wikipedia.geoSearch(any()) } returns WikipediaGeoSearchResponseDto(
+            query = WikipediaGeoSearchQueryDto(geosearch = emptyList())
+        )
+
+        val places = repository.findNearby(point, 200, "ru")
+
+        assertTrue(places.isEmpty())
+    }
+
+    @Test
     fun `enriches a memorial with the matching wikipedia article`() = runTest {
         val place = Place(
             id = "osm:node/1808680334",

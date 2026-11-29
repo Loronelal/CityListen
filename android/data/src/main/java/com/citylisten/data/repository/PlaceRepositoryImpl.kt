@@ -33,11 +33,13 @@ class PlaceRepositoryImpl @Inject constructor(
     ): List<Place> {
         val lang = language.take(2).lowercase().ifBlank { DEFAULT_LANGUAGE }
         var lastError: Throwable? = null
+        var overpassResponded = false
 
         val query = buildOverpassQuery(point, radiusMeters)
         for (endpoint in OVERPASS_ENDPOINTS) {
             when (val result = safeApiCall { overpassApi.query(endpoint, query) }) {
                 is DomainResult.Success -> {
+                    overpassResponded = true
                     val places = result.data.elements
                         .mapNotNull { it.toPlace() }
                         .distinctBy { it.id }
@@ -57,6 +59,11 @@ class PlaceRepositoryImpl @Inject constructor(
         // that already have an article, and those articles make rich stories.
         val wikiPlaces = findWikipediaNearby(point, lang, radiusMeters)
         if (wikiPlaces.isNotEmpty()) return wikiPlaces
+
+        // A successful Overpass response with no named objects is not a network
+        // error: the walker is simply in a place without a known story. Return
+        // an empty list so the UI can show the honest "no places nearby" hint.
+        if (overpassResponded) return emptyList()
 
         throw lastError ?: IOException("Не удалось найти места рядом")
     }

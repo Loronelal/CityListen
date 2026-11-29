@@ -28,5 +28,11 @@ class FakeAddressRepository(
             houseNumber = "1",
             city = "Москва"
         )
+
+        val POI_ADDRESS = ADDRESS.copy(
+            displayName = "Памятник Пушкину, Тверская улица, Москва, Россия",
+            poiName = "Памятник Пушкину",
+            poiKind = "historic"
+        )
     }
 }
