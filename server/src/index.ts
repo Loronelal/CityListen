@@ -30,7 +30,8 @@ function systemPrompt(language: string): string {
     return (
       'You are a city audio guide writer. You write vividly, concretely and without ' +
       'bureaucratic filler. Never invent facts that are not in the input. ' +
-      'Write only in English.'
+      'Write only in English. Never use Cyrillic letters: transliterate any ' +
+      'Russian proper name into Latin letters.'
     )
   }
   return (
@@ -49,7 +50,8 @@ export function storyPrompt(language: string, context: string | null): string {
     return [
       'You are a city audio guide writer. Write a story of exactly 4–5 sentences',
       'in English about the place the listener is standing next to.',
-      'Write only in English.',
+      'Write only in English. Never use Cyrillic letters: transliterate street,',
+      'monument and district names into Latin letters.',
       'Start with a concrete detail: a name, date, material or purpose that appears in the facts.',
       'Do not start with "You are at..." and avoid generic phrases like "this place is part of the city\'s memory".',
       'Do not call the place central, iconic or important unless the facts say so.',
@@ -95,6 +97,38 @@ export function hasLatinLetters(text: string): boolean {
   return LATIN_LETTERS.test(text)
 }
 
+const CYRILLIC_LETTERS = /[\u0400-\u04FF]/
+
+export function hasCyrillicLetters(text: string): boolean {
+  return CYRILLIC_LETTERS.test(text)
+}
+
+const CYRILLIC_TO_LATIN: Record<string, string> = {
+  а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'e', ж: 'zh',
+  з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o',
+  п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts',
+  ч: 'ch', ш: 'sh', щ: 'shch', ъ: '', ы: 'y', ь: '', э: 'e', ю: 'yu',
+  я: 'ya',
+  А: 'A', Б: 'B', В: 'V', Г: 'G', Д: 'D', Е: 'E', Ё: 'E', Ж: 'Zh',
+  З: 'Z', И: 'I', Й: 'Y', К: 'K', Л: 'L', М: 'M', Н: 'N', О: 'O',
+  П: 'P', Р: 'R', С: 'S', Т: 'T', У: 'U', Ф: 'F', Х: 'Kh', Ц: 'Ts',
+  Ч: 'Ch', Ш: 'Sh', Щ: 'Shch', Ъ: '', Ы: 'Y', Ь: '', Э: 'E', Ю: 'Yu',
+  Я: 'Ya',
+  і: 'i', ї: 'yi', є: 'ye', ґ: 'g',
+  І: 'I', Ї: 'Yi', Є: 'Ye', Ґ: 'G',
+}
+
+/**
+ * Last-resort cleanup for English text that still contains Cyrillic. The LLM
+ * should transliterate names itself; this keeps the English screen readable
+ * even when it does not.
+ */
+export function transliterateCyrillic(text: string): string {
+  return Array.from(text)
+    .map((char) => CYRILLIC_TO_LATIN[char] ?? char)
+    .join('')
+}
+
 /**
  * Deterministic last-resort cleanup for Russian story text. It should only run
  * when a correction retry also returned Latin characters.
@@ -118,6 +152,22 @@ async function generateStoryText(
   language: string
 ): Promise<string> {
   const text = await generateWithLlm(env, prompt, language)
+  if (language === 'en' && hasCyrillicLetters(text)) {
+    try {
+      const corrected = await generateWithLlm(
+        env,
+        'Rewrite the following city story in English. Replace every Cyrillic ' +
+          'name with a Latin transliteration, keep the meaning and 4–5 ' +
+          'sentences. Return only the finished text.\n\n' +
+          text,
+        'en'
+      )
+      if (!hasCyrillicLetters(corrected)) return corrected
+      return transliterateCyrillic(corrected)
+    } catch {
+      return transliterateCyrillic(text)
+    }
+  }
   if (language !== 'ru' || !hasLatinLetters(text)) return text
 
   try {
@@ -340,13 +390,14 @@ app.post('/v1/stories', async (c) => {
   if (!parsed.success) return errorResponse('VALIDATION_ERROR', 'Invalid body', 400, parsed.error.flatten())
   const { placeId, language, placeName, placeType, address, facts } = parsed.data
 
-  // v4: the prompt now forbids invented centrality and history for sparse
-  // places, so older cached stories must be regenerated.
-  const cacheKey = `story:v4:${placeId}:${language}`
+  // v6: English stories must not contain Cyrillic street or place names, and
+  // addresses are transliterated on the device before generation.
+  const cacheKey = `story:v6:${placeId}:${language}`
   const cached = await c.env.CACHE.get(cacheKey, 'json') as { text?: string; title?: string } | null
   const cachedText = cached?.text?.trim() ?? ''
   const cachedIsValid = cachedText.length > 0 &&
-    (language !== 'ru' || !hasLatinLetters(cachedText))
+    (language !== 'ru' || !hasLatinLetters(cachedText)) &&
+    (language !== 'en' || !hasCyrillicLetters(cachedText))
 
   let text = cachedIsValid ? cachedText : ''
   let title = cached?.title ?? placeName ??

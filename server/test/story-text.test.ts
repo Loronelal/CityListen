@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { hasLatinLetters, sanitizeRussianText, storyPrompt } from '../src/index'
+import {
+  hasCyrillicLetters,
+  hasLatinLetters,
+  sanitizeRussianText,
+  storyPrompt,
+  transliterateCyrillic,
+} from '../src/index'
 
 describe('Russian story text', () => {
   it('detects Latin letters mixed into Russian text', () => {
@@ -31,5 +37,21 @@ describe('Story prompt guardrails', () => {
     const prompt = storyPrompt('en', null)
     expect(prompt).toContain('Do not call the place central')
     expect(prompt).toContain('only a name and an address')
+  })
+
+  it('forbids Cyrillic letters in English stories', () => {
+    const prompt = storyPrompt('en', null)
+    expect(prompt).toContain('Never use Cyrillic letters')
+  })
+})
+
+describe('English story text', () => {
+  it('detects Cyrillic letters mixed into English text', () => {
+    expect(hasCyrillicLetters('Nearby, Ивановский съезд connects the streets.')).toBe(true)
+    expect(hasCyrillicLetters('Nearby, Ivanovskiy sezd connects the streets.')).toBe(false)
+  })
+
+  it('transliterates a Russian street name', () => {
+    expect(transliterateCyrillic('Ивановский съезд')).toBe('Ivanovskiy sezd')
   })
 })
