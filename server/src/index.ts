@@ -53,11 +53,14 @@ export function storyPrompt(language: string, context: string | null): string {
       'Write only in English. Never use Cyrillic letters: transliterate street,',
       'monument and district names into Latin letters.',
       'Start with a concrete detail: a name, date, material or purpose that appears in the facts.',
-      'Do not start with "You are at..." and avoid generic phrases like "this place is part of the city\'s memory".',
+      'Do not start with "You are at..." and avoid generic phrases like "this place is part of the city\'s memory". For an ordinary house or a bare address, starting with the address is fine.',
       'Do not call the place central, iconic or important unless the facts say so.',
-      'If the facts contain only a name and an address, do not invent the building\'s history: say what the place is and where it is in 3–4 sentences.',
+      'Do not speculate with words like "probably", "likely", "perhaps" or "seems"; if a fact is missing, leave it out.',
+      'If the facts contain only a name and an address, do not invent the building\'s history: say what the place is, where it is and what is nearby in 3–4 sentences.',
+      'If this is an ordinary residential building or a bare address, describe the building and name the nearby places from the "Nearby:" facts.',
+      'If this is a school, hospital, library or similar institution, a short factual history is welcome when it is in the facts.',
       'Show what makes this place interesting here and now.',
-      'Use only the facts below. If the facts are sparse, describe what is visible and the place\'s role in the city, without inventing dates or events.',
+      'Use only the facts below. If the facts are sparse, say what the place is and what is nearby, without inventing dates or events.',
       context ? `\n${context}` : '',
     ].join(' ')
   }
@@ -66,9 +69,12 @@ export function storyPrompt(language: string, context: string | null): string {
     'о месте, рядом с которым стоит слушатель.',
     'Пиши только по-русски. В тексте не должно быть ни одного английского слова и ни одной латинской буквы; даже название места передай по-русски.',
     'Начни с конкретной детали: имени, даты, материала, назначения — того, что есть в фактах.',
-    'Не начинай со слов «Вы находитесь у…» и не используй общие фразы вроде «это место — часть памяти города».',
+    'Не начинай со слов «Вы находитесь у…» и не используй общие фразы вроде «это место — часть памяти города». Для обычного дома или адреса можно начать с адреса.',
     'Не называй место центральным, культовым или важным, если этого нет в фактах; не пиши «в центре города», «в самом центре», «сердце города» без подтверждения в адресе или фактах.',
-    'Если в фактах только название и адрес, не выдумывай историю здания: скажи, что это за место и где оно находится, в 3–4 предложениях.',
+    'Не используй предположения: «вероятно», «возможно», «скорее всего», «по-видимому», «наверное», «кажется». Если факта нет, не додумывай его.',
+    'Если в фактах только название и адрес, не выдумывай историю здания: скажи, что это за место, где оно находится и что рядом, в 3–4 предложениях.',
+    'Если это обычный жилой дом или просто адрес, опиши здание и назови места рядом из фактов «Рядом: …».',
+    'Если это школа, больница, библиотека или похожее учреждение, можешь дать краткую фактическую историю, если она есть в фактах.',
     'Покажи, чем это место интересно именно здесь и сейчас.',
     'Опирайся только на факты ниже. Если фактов мало, опиши видимое место и его роль в городской среде, не выдумывая даты и события.',
     context ? `\n${context}` : '',
@@ -127,6 +133,21 @@ export function transliterateCyrillic(text: string): string {
   return Array.from(text)
     .map((char) => CYRILLIC_TO_LATIN[char] ?? char)
     .join('')
+}
+
+/**
+ * Remove sentences that hedge instead of stating a fact. A sparse place should
+ * say what it is and what is nearby, not "the building is probably typical".
+ */
+export function removeSpeculativeSentences(text: string, language: string): string {
+  const pattern = language === 'en'
+    ? /(\bprobably\b|\blikely\b|\bperhaps\b|\bseems\b|\bappears to\b|\bpresumably\b)/i
+    : /(вероятно|возможно|скорее всего|по-видимому|наверное|кажется|предположительно)/i
+  const sentences = text.match(/[^.!?]+[.!?]+/g)
+  if (!sentences) return text
+  const kept = sentences.filter((sentence) => !pattern.test(sentence))
+  if (kept.length === 0) return text
+  return kept.join(' ').replace(/\s+/g, ' ').trim()
 }
 
 /**
@@ -390,9 +411,9 @@ app.post('/v1/stories', async (c) => {
   if (!parsed.success) return errorResponse('VALIDATION_ERROR', 'Invalid body', 400, parsed.error.flatten())
   const { placeId, language, placeName, placeType, address, facts } = parsed.data
 
-  // v6: English stories must not contain Cyrillic street or place names, and
-  // addresses are transliterated on the device before generation.
-  const cacheKey = `story:v6:${placeId}:${language}`
+  // v9: sparse stories now say what the place is and what is nearby, without
+  // generic "role in the city" filler.
+  const cacheKey = `story:v9:${placeId}:${language}`
   const cached = await c.env.CACHE.get(cacheKey, 'json') as { text?: string; title?: string } | null
   const cachedText = cached?.text?.trim() ?? ''
   const cachedIsValid = cachedText.length > 0 &&
@@ -419,7 +440,10 @@ app.post('/v1/stories', async (c) => {
     const prompt = storyPrompt(language, context)
 
     try {
-      text = await generateStoryText(c.env, prompt, language)
+      text = removeSpeculativeSentences(
+        await generateStoryText(c.env, prompt, language),
+        language
+      )
       if (!text) {
         return errorResponse('UPSTREAM_ERROR', 'LLM returned empty text', 502)
       }
