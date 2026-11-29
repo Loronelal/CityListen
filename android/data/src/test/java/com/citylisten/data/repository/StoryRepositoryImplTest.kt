@@ -12,6 +12,8 @@ import com.citylisten.domain.model.PlaceType
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -88,5 +90,30 @@ class StoryRepositoryImplTest {
         assertTrue(story != null)
         assertTrue(story!!.isLocalFallback)
         assertTrue(story.cached)
+    }
+
+    @Test
+    fun `history keeps only the newest story per place`() = runTest {
+        val older = StoryEntity(
+            id = "story_old",
+            placeId = "address:Московское шоссе, 1",
+            title = "Старый рассказ",
+            text = "Старый текст",
+            language = "ru",
+            createdAt = 1_800_000_000_000,
+            cached = false
+        )
+        val newer = older.copy(
+            id = "story_new",
+            title = "Новый рассказ",
+            text = "Новый текст",
+            createdAt = 1_800_000_100_000
+        )
+        coEvery { dao.observeAll() } returns flowOf(listOf(newer, older))
+
+        val history = repository.observeHistory().first()
+
+        assertEquals(1, history.size)
+        assertEquals("Новый рассказ", history.first().title)
     }
 }

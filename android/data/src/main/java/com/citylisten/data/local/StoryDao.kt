@@ -11,7 +11,7 @@ interface StoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(story: StoryEntity)
 
-    @Query("SELECT * FROM stories WHERE placeId = :placeId AND language = :language LIMIT 1")
+    @Query("SELECT * FROM stories WHERE placeId = :placeId AND language = :language ORDER BY createdAt DESC LIMIT 1")
     suspend fun getCached(placeId: String, language: String): StoryEntity?
 
     @Query("SELECT * FROM stories ORDER BY createdAt DESC")

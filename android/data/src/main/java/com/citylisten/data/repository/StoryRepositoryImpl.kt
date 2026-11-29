@@ -45,7 +45,13 @@ class StoryRepositoryImpl @Inject constructor(
 
     override fun observeHistory(): Flow<List<Story>> {
         return storyDao.observeAll().map { entities ->
-            entities.map { it.toDomain() }
+            // A place can be revisited and regenerated, especially when an old
+            // local fallback was replaced by a proper story. The history is a
+            // list of places the user heard, so keep only the newest story per
+            // place instead of showing the same address several times.
+            entities
+                .distinctBy { it.placeId }
+                .map { it.toDomain() }
         }
     }
 
