@@ -40,6 +40,39 @@ function systemPrompt(language: string): string {
   )
 }
 
+/**
+ * The story prompt is exported so tests can check the guardrails that keep
+ * sparse places (a school, a bare address) from turning into invented history.
+ */
+export function storyPrompt(language: string, context: string | null): string {
+  if (language === 'en') {
+    return [
+      'You are a city audio guide writer. Write a story of exactly 4–5 sentences',
+      'in English about the place the listener is standing next to.',
+      'Write only in English.',
+      'Start with a concrete detail: a name, date, material or purpose that appears in the facts.',
+      'Do not start with "You are at..." and avoid generic phrases like "this place is part of the city\'s memory".',
+      'Do not call the place central, iconic or important unless the facts say so.',
+      'If the facts contain only a name and an address, do not invent the building\'s history: say what the place is and where it is in 3–4 sentences.',
+      'Show what makes this place interesting here and now.',
+      'Use only the facts below. If the facts are sparse, describe what is visible and the place\'s role in the city, without inventing dates or events.',
+      context ? `\n${context}` : '',
+    ].join(' ')
+  }
+  return [
+    'Ты — автор аудиопрогулки по городу. Напиши рассказ ровно из 4–5 предложений',
+    'о месте, рядом с которым стоит слушатель.',
+    'Пиши только по-русски. В тексте не должно быть ни одного английского слова и ни одной латинской буквы; даже название места передай по-русски.',
+    'Начни с конкретной детали: имени, даты, материала, назначения — того, что есть в фактах.',
+    'Не начинай со слов «Вы находитесь у…» и не используй общие фразы вроде «это место — часть памяти города».',
+    'Не называй место центральным, культовым или важным, если этого нет в фактах; не пиши «в центре города», «в самом центре», «сердце города» без подтверждения в адресе или фактах.',
+    'Если в фактах только название и адрес, не выдумывай историю здания: скажи, что это за место и где оно находится, в 3–4 предложениях.',
+    'Покажи, чем это место интересно именно здесь и сейчас.',
+    'Опирайся только на факты ниже. Если фактов мало, опиши видимое место и его роль в городской среде, не выдумывая даты и события.',
+    context ? `\n${context}` : '',
+  ].join(' ')
+}
+
 const LATIN_LETTERS = /[A-Za-z]/
 
 // Small dictionary for the English words an LLM most often drops into a
@@ -332,27 +365,7 @@ app.post('/v1/stories', async (c) => {
         : null,
     ].filter(Boolean).join('\n')
 
-    const prompt = language === 'en'
-      ? [
-          'You are a city audio guide writer. Write a story of exactly 4–5 sentences',
-          'in English about the place the listener is standing next to.',
-          'Write only in English.',
-          'Start with a concrete detail: a name, date, material or purpose that appears in the facts.',
-          'Do not start with "You are at..." and avoid generic phrases like "this place is part of the city\'s memory".',
-          'Show what makes this place interesting here and now.',
-          'Use only the facts below. If the facts are sparse, describe what is visible and the place\'s role in the city, without inventing dates or events.',
-          context ? `\n${context}` : '',
-        ].join(' ')
-      : [
-          'Ты — автор аудиопрогулки по городу. Напиши рассказ ровно из 4–5 предложений',
-          'о месте, рядом с которым стоит слушатель.',
-          'Пиши только по-русски. В тексте не должно быть ни одного английского слова и ни одной латинской буквы; даже название места передай по-русски.',
-          'Начни с конкретной детали: имени, даты, материала, назначения — того, что есть в фактах.',
-          'Не начинай со слов «Вы находитесь у…» и не используй общие фразы вроде «это место — часть памяти города».',
-          'Покажи, чем это место интересно именно здесь и сейчас.',
-          'Опирайся только на факты ниже. Если фактов мало, опиши видимое место и его роль в городской среде, не выдумывая даты и события.',
-          context ? `\n${context}` : '',
-        ].join(' ')
+    const prompt = storyPrompt(language, context)
 
     try {
       text = await generateStoryText(c.env, prompt, language)
