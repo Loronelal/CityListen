@@ -1,5 +1,6 @@
 package com.citylisten.data.repository
 
+import com.citylisten.data.local.STORY_CACHE_VERSION
 import com.citylisten.data.local.StoryDao
 import com.citylisten.data.local.StoryEntity
 import com.citylisten.data.remote.api.CityListenApi
@@ -75,7 +76,7 @@ class StoryRepositoryImplTest {
 
     @Test
     fun `returns cached local story for offline reads`() = runTest {
-        coEvery { dao.getCached(place.id, "ru") } returns StoryEntity(
+        coEvery { dao.getCached(place.id, "ru", STORY_CACHE_VERSION) } returns StoryEntity(
             id = "local:${place.id}:ru",
             placeId = place.id,
             title = place.name.orEmpty(),

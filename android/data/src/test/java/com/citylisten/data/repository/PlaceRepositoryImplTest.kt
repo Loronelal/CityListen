@@ -46,6 +46,9 @@ class PlaceRepositoryImplTest {
                 )
             )
         )
+        coEvery { wikipedia.geoSearch(any()) } returns WikipediaGeoSearchResponseDto(
+            query = WikipediaGeoSearchQueryDto(geosearch = emptyList())
+        )
 
         val places = repository.findNearby(point, 200, "ru")
 
@@ -79,6 +82,9 @@ class PlaceRepositoryImplTest {
                 )
             )
         )
+        coEvery { wikipedia.geoSearch(any()) } returns WikipediaGeoSearchResponseDto(
+            query = WikipediaGeoSearchQueryDto(geosearch = emptyList())
+        )
 
         val places = repository.findNearby(point, 200, "ru")
 
@@ -86,7 +92,116 @@ class PlaceRepositoryImplTest {
     }
 
     @Test
-    fun `falls back to wikipedia geosearch when overpass mirrors fail`() = runTest {        coEvery { overpass.query(any(), any()) } throws IOException("overpass down")
+    fun `prefers a place with an article over a closer plain object`() = runTest {
+        val wallOffset = 0.0002551
+        val obeliskOffset = 0.0003907
+        coEvery { overpass.query(any(), any()) } returns OverpassResponseDto(
+            elements = listOf(
+                OverpassElementDto(
+                    type = "relation",
+                    id = 1,
+                    center = OverpassCenterDto(
+                        point.latitude + wallOffset,
+                        point.longitude
+                    ),
+                    tags = mapOf(
+                        "historic" to "memorial",
+                        "memorial" to "wall",
+                        "name" to "Мемориальная стена"
+                    )
+                ),
+                OverpassElementDto(
+                    type = "way",
+                    id = 2,
+                    center = OverpassCenterDto(
+                        point.latitude + obeliskOffset,
+                        point.longitude
+                    ),
+                    tags = mapOf(
+                        "historic" to "memorial",
+                        "tourism" to "attraction",
+                        "heritage" to "2",
+                        "name" to "Обелиск Минину и Пожарскому"
+                    )
+                )
+            )
+        )
+        coEvery { wikipedia.geoSearch(any()) } returns WikipediaGeoSearchResponseDto(
+            query = WikipediaGeoSearchQueryDto(
+                geosearch = listOf(
+                    WikipediaGeoSearchItemDto(
+                        pageid = 1797384,
+                        title = "Обелиск в честь Минина и Пожарского",
+                        lat = point.latitude + obeliskOffset,
+                        lon = point.longitude,
+                        dist = 43.5
+                    )
+                )
+            )
+        )
+
+        val places = repository.findNearby(point, 200, "ru")
+
+        assertEquals(2, places.size)
+        assertEquals("osm:way/2", places.first().id)
+        assertEquals(
+            "ru:Обелиск в честь Минина и Пожарского",
+            places.first().tags["wikipedia"]
+        )
+    }
+
+    @Test
+    fun `a distant article does not beat a park the walker is in`() = runTest {
+        val parkOffset = 0.0001635
+        val monumentOffset = 0.0009486
+        coEvery { overpass.query(any(), any()) } returns OverpassResponseDto(
+            elements = listOf(
+                OverpassElementDto(
+                    type = "node",
+                    id = 2,
+                    lat = point.latitude + monumentOffset,
+                    lon = point.longitude,
+                    tags = mapOf(
+                        "historic" to "memorial",
+                        "name" to "В. И. Ленину"
+                    )
+                ),
+                OverpassElementDto(
+                    type = "way",
+                    id = 1,
+                    center = OverpassCenterDto(
+                        point.latitude + parkOffset,
+                        point.longitude
+                    ),
+                    tags = mapOf(
+                        "leisure" to "park",
+                        "name" to "Парк имени 1 Мая"
+                    )
+                )
+            )
+        )
+        coEvery { wikipedia.geoSearch(any()) } returns WikipediaGeoSearchResponseDto(
+            query = WikipediaGeoSearchQueryDto(
+                geosearch = listOf(
+                    WikipediaGeoSearchItemDto(
+                        pageid = 42,
+                        title = "Памятник Ленину в Нижнем Новгороде",
+                        lat = point.latitude + monumentOffset,
+                        lon = point.longitude,
+                        dist = 105.6
+                    )
+                )
+            )
+        )
+
+        val places = repository.findNearby(point, 200, "ru")
+
+        assertEquals("osm:way/1", places.first().id)
+    }
+
+    @Test
+    fun `falls back to wikipedia geosearch when overpass mirrors fail`() = runTest {
+        coEvery { overpass.query(any(), any()) } throws IOException("overpass down")
         coEvery { wikipedia.geoSearch(any()) } returns WikipediaGeoSearchResponseDto(
             query = WikipediaGeoSearchQueryDto(
                 geosearch = listOf(

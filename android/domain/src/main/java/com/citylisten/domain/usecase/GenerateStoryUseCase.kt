@@ -16,8 +16,8 @@ class GenerateStoryUseCase(
         val cached = storyRepository.getCached(place.id, language)
         // A cached LLM story is stable. A cached local fallback is not: retry
         // the server so a previously offline place can get a proper story.
-        // Old Russian stories with Latin words are also stale.
-        if (cached != null && !cached.isLocalFallback && !cached.containsLatinLetters()) {
+        // Stories cached in the wrong script are also stale.
+        if (cached != null && !cached.isLocalFallback && !cached.isStaleForLanguage()) {
             return DomainResult.Success(cached)
         }
         val enriched = enrichPlaceUseCase(place, language)

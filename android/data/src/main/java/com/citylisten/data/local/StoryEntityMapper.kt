@@ -28,5 +28,6 @@ fun Story.toEntity(): StoryEntity = StoryEntity(
     createdAt = createdAt.toEpochMilli(),
     cached = cached,
     latitude = location?.latitude,
-    longitude = location?.longitude
+    longitude = location?.longitude,
+    version = STORY_CACHE_VERSION
 )

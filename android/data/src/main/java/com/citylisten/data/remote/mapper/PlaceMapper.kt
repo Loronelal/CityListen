@@ -1,6 +1,7 @@
 package com.citylisten.data.remote.mapper
 
 import com.citylisten.data.remote.dto.OverpassElementDto
+import com.citylisten.data.text.transliterateCyrillic
 import com.citylisten.domain.model.Fact
 import com.citylisten.domain.model.FactSource
 import com.citylisten.domain.model.GeoPoint
@@ -26,14 +27,22 @@ private val EXCLUDED_BUILDINGS = setOf(
     "construction", "garage", "garages", "roof", "shed"
 )
 
-fun OverpassElementDto.toPlace(): Place? {
+fun OverpassElementDto.toPlace(language: String = "ru"): Place? {
     val tags = tags
     if (tags.isEmpty()) return null
+    val english = language.startsWith("en")
 
-    val name = tags["name:ru"]?.takeIf { it.isNotBlank() }
-        ?: tags["name"]?.takeIf { it.isNotBlank() }
-        ?: tags["name:en"]?.takeIf { it.isNotBlank() }
-        ?: return null
+    val selectedName = if (english) {
+        tags["name:en"]?.takeIf { it.isNotBlank() }
+            ?: tags["int_name"]?.takeIf { it.isNotBlank() }
+            ?: tags["name"]?.takeIf { it.isNotBlank() }
+            ?: tags["name:ru"]?.takeIf { it.isNotBlank() }
+    } else {
+        tags["name:ru"]?.takeIf { it.isNotBlank() }
+            ?: tags["name"]?.takeIf { it.isNotBlank() }
+            ?: tags["name:en"]?.takeIf { it.isNotBlank() }
+    } ?: return null
+    val name = if (english) selectedName.transliterateCyrillic() else selectedName
     if (name.length < 2) return null
 
     if (tags["amenity"] in EXCLUDED_AMENITIES) return null
@@ -51,7 +60,7 @@ fun OverpassElementDto.toPlace(): Place? {
         name = name,
         type = tags.toPlaceType(),
         location = location,
-        facts = tags.toFacts(),
+        facts = tags.toFacts(english),
         tags = tags
     )
 }
@@ -65,91 +74,114 @@ private fun Map<String, String>.toPlaceType(): PlaceType = when {
     else -> PlaceType.BUILDING
 }
 
-private fun Map<String, String>.toFacts(): List<Fact> = buildList {
-    val street = this@toFacts["addr:street"]?.takeIf { it.isNotBlank() }
-    val house = this@toFacts["addr:housenumber"]?.takeIf { it.isNotBlank() }
-    val city = this@toFacts["addr:city"]?.takeIf { it.isNotBlank() }
+private fun Map<String, String>.toFacts(english: Boolean): List<Fact> = buildList {
+    fun label(ru: String, en: String) = if (english) en else ru
+    val source = this@toFacts
+
+    fun localized(key: String): String? {
+        val preferred = if (english) "$key:en" else "$key:ru"
+        return source[preferred]?.takeIf { it.isNotBlank() }
+            ?: source[key]?.takeIf {
+                it.isNotBlank() && (!english || !it.hasCyrillic())
+            }
+    }
+
+    val street = source["addr:street"]?.takeIf { it.isNotBlank() }
+        ?.let { if (english) it.transliterateCyrillic() else it }
+    val house = source["addr:housenumber"]?.takeIf { it.isNotBlank() }
+        ?.let { if (english) it.transliterateCyrillic() else it }
+    val city = source["addr:city"]?.takeIf { it.isNotBlank() }
+        ?.let { if (english) it.transliterateCyrillic() else it }
     val address = listOfNotNull(street, house).joinToString(", ")
     if (address.isNotBlank()) {
-        add(Fact("Адрес: $address", FactSource.OSM))
+        add(Fact("${label("Адрес", "Address")}: $address", FactSource.OSM))
     }
     if (city != null && city != street) {
-        add(Fact("Город: $city", FactSource.OSM))
+        add(Fact("${label("Город", "City")}: $city", FactSource.OSM))
     }
-    this@toFacts["description:ru"]?.takeIf { it.isNotBlank() }?.let {
-        add(Fact(it, FactSource.OSM))
+    localized("description")?.let { add(Fact(it, FactSource.OSM)) }
+    source["amenity"]?.takeIf { it in EDUCATIONAL_AMENITIES }?.let {
+        add(
+            Fact(
+                "${label("Тип", "Type")}: ${it.toAmenityWord(english)}",
+                FactSource.OSM
+            )
+        )
     }
-    this@toFacts["description"]?.takeIf { it.isNotBlank() }?.let {
-        add(Fact(it, FactSource.OSM))
+    localized("official_name")?.let {
+        add(Fact("${label("Полное название", "Full name")}: $it", FactSource.OSM))
     }
-    this@toFacts["amenity"]?.takeIf { it in EDUCATIONAL_AMENITIES }?.let {
-        add(Fact("Тип: ${it.toAmenityWord()}", FactSource.OSM))
+    localized("operator")?.let {
+        add(Fact("${label("Организация", "Operator")}: $it", FactSource.OSM))
     }
-    this@toFacts["official_name"]?.takeIf { it.isNotBlank() }?.let {
-        add(Fact("Полное название: $it", FactSource.OSM))
+    localized("memorial")?.let {
+        add(
+            Fact(
+                "${label("Вид памятника", "Memorial type")}: ${it.toMemorialWord(english)}",
+                FactSource.OSM
+            )
+        )
     }
-    this@toFacts["operator"]?.takeIf { it.isNotBlank() }?.let {
-        add(Fact("Организация: $it", FactSource.OSM))
+    localized("memorial:subject")?.let {
+        add(Fact("${label("Кому посвящён", "Dedicated to")}: $it", FactSource.OSM))
     }
-    this@toFacts["memorial"]?.takeIf { it.isNotBlank() }?.let {
-        add(Fact("Вид памятника: ${it.toMemorialWord()}", FactSource.OSM))
+    localized("inscription")?.let {
+        add(Fact("${label("Надпись", "Inscription")}: $it", FactSource.OSM))
     }
-    this@toFacts["memorial:subject"]?.takeIf { it.isNotBlank() }?.let {
-        add(Fact("Кому посвящён: $it", FactSource.OSM))
+    localized("architect")?.let {
+        add(Fact("${label("Архитектор", "Architect")}: $it", FactSource.OSM))
     }
-    this@toFacts["inscription:ru"]?.takeIf { it.isNotBlank() }?.let {
-        add(Fact("Надпись: $it", FactSource.OSM))
+    localized("artist_name")?.let {
+        add(Fact("${label("Автор", "Artist")}: $it", FactSource.OSM))
     }
-    this@toFacts["inscription"]?.takeIf { it.isNotBlank() }?.let {
-        add(Fact("Надпись: $it", FactSource.OSM))
+    localized("start_date")?.let {
+        add(Fact("${label("Год постройки", "Year built")}: $it", FactSource.OSM))
     }
-    this@toFacts["architect"]?.takeIf { it.isNotBlank() }?.let {
-        add(Fact("Архитектор: $it", FactSource.OSM))
+    localized("material")?.let {
+        add(
+            Fact(
+                "${label("Материал", "Material")}: ${it.toMaterialWord(english)}",
+                FactSource.OSM
+            )
+        )
     }
-    this@toFacts["artist_name"]?.takeIf { it.isNotBlank() }?.let {
-        add(Fact("Автор: $it", FactSource.OSM))
+    localized("height")?.let {
+        add(Fact("${label("Высота", "Height")}: $it ${label("м", "m")}", FactSource.OSM))
     }
-    this@toFacts["start_date"]?.takeIf { it.isNotBlank() }?.let {
-        add(Fact("Год постройки: $it", FactSource.OSM))
-    }
-    this@toFacts["material"]?.takeIf { it.isNotBlank() }?.let {
-        add(Fact("Материал: ${it.toMaterialWord()}", FactSource.OSM))
-    }
-    this@toFacts["height"]?.takeIf { it.isNotBlank() }?.let {
-        add(Fact("Высота: $it м", FactSource.OSM))
-    }
-    this@toFacts["heritage"]?.takeIf { it.isNotBlank() }?.let {
-        add(Fact("Объект культурного наследия", FactSource.OSM))
+    source["heritage"]?.takeIf { it.isNotBlank() }?.let {
+        add(Fact(label("Объект культурного наследия", "Cultural heritage site"), FactSource.OSM))
     }
 }
+
+private fun String.hasCyrillic(): Boolean = any { it in '\u0400'..'\u04FF' }
 
 private val EDUCATIONAL_AMENITIES = setOf("college", "school", "university")
 
-private fun String.toAmenityWord(): String = when (lowercase()) {
-    "college" -> "колледж"
-    "school" -> "школа"
-    "university" -> "университет"
+private fun String.toAmenityWord(english: Boolean): String = when (lowercase()) {
+    "college" -> if (english) "college" else "колледж"
+    "school" -> if (english) "school" else "школа"
+    "university" -> if (english) "university" else "университет"
     else -> this
 }
 
-private fun String.toMemorialWord(): String = when (lowercase()) {
-    "bust" -> "бюст"
-    "statue" -> "статуя"
-    "stele" -> "стела"
-    "obelisk" -> "обелиск"
-    "plaque" -> "мемориальная доска"
-    "memorial" -> "мемориал"
+private fun String.toMemorialWord(english: Boolean): String = when (lowercase()) {
+    "bust" -> if (english) "bust" else "бюст"
+    "statue" -> if (english) "statue" else "статуя"
+    "stele" -> if (english) "stele" else "стела"
+    "obelisk" -> if (english) "obelisk" else "обелиск"
+    "plaque" -> if (english) "memorial plaque" else "мемориальная доска"
+    "memorial" -> if (english) "memorial" else "мемориал"
     else -> this
 }
 
-private fun String.toMaterialWord(): String = when (lowercase()) {
-    "bronze" -> "бронза"
-    "stone" -> "камень"
-    "granite" -> "гранит"
-    "marble" -> "мрамор"
-    "concrete" -> "бетон"
-    "iron" -> "железо"
-    "steel" -> "сталь"
+private fun String.toMaterialWord(english: Boolean): String = when (lowercase()) {
+    "bronze" -> if (english) "bronze" else "бронза"
+    "stone" -> if (english) "stone" else "камень"
+    "granite" -> if (english) "granite" else "гранит"
+    "marble" -> if (english) "marble" else "мрамор"
+    "concrete" -> if (english) "concrete" else "бетон"
+    "iron" -> if (english) "iron" else "железо"
+    "steel" -> if (english) "steel" else "сталь"
     else -> this
 }
 
@@ -177,12 +209,20 @@ fun Place.priority(): Int = when {
 fun Place.rankScore(origin: GeoPoint): Double =
     origin.distanceTo(location) - priorityBonusMeters()
 
-fun Place.priorityBonusMeters(): Double = when (priority()) {
-    0 -> 40.0
-    1 -> 35.0
-    2 -> 30.0
-    3, 4 -> 20.0
-    5, 6, 7 -> 15.0
-    8 -> 5.0
-    else -> 0.0
+fun Place.priorityBonusMeters(): Double {
+    val base = when (priority()) {
+        0 -> 40.0
+        1 -> 35.0
+        2 -> 30.0
+        3, 4 -> 20.0
+        5, 6, 7 -> 15.0
+        8 -> 5.0
+        else -> 0.0
+    }
+    // An article means concrete, verifiable facts and a much better story.
+    // The bonus is deliberately small: it breaks ties between a plain object
+    // and a slightly farther place with real content, but a distant landmark
+    // still loses to the park the walker is standing in.
+    val articleBonus = if (tags["wikipedia"] != null) 25.0 else 0.0
+    return base + articleBonus
 }

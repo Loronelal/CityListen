@@ -18,21 +18,28 @@ class LocalStoryComposer @Inject constructor() {
 
     fun compose(place: Place, language: String): Story {
         val english = language.startsWith("en")
-        val name = place.name?.takeIf { it.isNotBlank() }
+        val rawName = place.name?.takeIf { it.isNotBlank() }
+        val name = rawName?.takeIf { !english || !it.hasCyrillic() }
             ?: if (english) "this place" else "это место"
         val wikipedia = place.facts
-            .filter { it.source == FactSource.WIKIPEDIA }
+            .filter {
+                it.source == FactSource.WIKIPEDIA &&
+                    (!english || !it.text.hasCyrillic())
+            }
             .joinToString(" ") { it.text }
         val address = place.facts
-            .firstOrNull { it.text.startsWith(ADDRESS_PREFIX) }
+            .firstOrNull { it.text.startsWith(ADDRESS_PREFIX) || it.text.startsWith(EN_ADDRESS_PREFIX) }
             ?.text
-            ?.removePrefix(ADDRESS_PREFIX)
+            ?.substringAfter(':')
             ?.trim()
         val osmFacts = place.facts
             .filter {
                 it.source != FactSource.WIKIPEDIA &&
                     !it.text.startsWith(ADDRESS_PREFIX) &&
-                    !it.text.startsWith(CITY_PREFIX)
+                    !it.text.startsWith(EN_ADDRESS_PREFIX) &&
+                    !it.text.startsWith(CITY_PREFIX) &&
+                    !it.text.startsWith(EN_CITY_PREFIX) &&
+                    (!english || !it.text.hasCyrillic())
             }
             .joinToString(" ") { it.text }
 
@@ -55,7 +62,7 @@ class LocalStoryComposer @Inject constructor() {
         return Story(
             id = "local:${place.id}:$language",
             placeId = place.id,
-            title = place.name?.takeIf { it.isNotBlank() }
+            title = rawName?.takeIf { !english || !it.hasCyrillic() }
                 ?: if (english) "A place in the city" else "Место в городе",
             text = text,
             language = if (english) "en" else "ru",
@@ -69,8 +76,12 @@ class LocalStoryComposer @Inject constructor() {
         english: Boolean,
         address: String?
     ): String {
-        val city = place.tags["addr:city"]?.takeIf { it.isNotBlank() }
-        val district = place.tags["addr:district"]?.takeIf { it.isNotBlank() }
+        val city = place.tags["addr:city"]?.takeIf {
+            it.isNotBlank() && (!english || !it.hasCyrillic())
+        }
+        val district = place.tags["addr:district"]?.takeIf {
+            it.isNotBlank() && (!english || !it.hasCyrillic())
+        }
         val location = listOfNotNull(district, city).joinToString(", ")
 
         if (place.id.startsWith("address:")) {
@@ -195,5 +206,9 @@ class LocalStoryComposer @Inject constructor() {
         const val MAX_TEXT_LENGTH = 1_400
         private const val ADDRESS_PREFIX = "Адрес:"
         private const val CITY_PREFIX = "Город:"
+        private const val EN_ADDRESS_PREFIX = "Address:"
+        private const val EN_CITY_PREFIX = "City:"
     }
 }
+
+private fun String.hasCyrillic(): Boolean = any { it in '\u0400'..'\u04FF' }

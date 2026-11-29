@@ -34,31 +34,55 @@ class PlaceRepositoryImpl @Inject constructor(
         val lang = language.take(2).lowercase().ifBlank { DEFAULT_LANGUAGE }
         var lastError: Throwable? = null
         var overpassResponded = false
+        var overpassPlaces: List<Place> = emptyList()
 
         val query = buildOverpassQuery(point, radiusMeters)
         for (endpoint in OVERPASS_ENDPOINTS) {
             when (val result = safeApiCall { overpassApi.query(endpoint, query) }) {
                 is DomainResult.Success -> {
                     overpassResponded = true
-                    val places = result.data.elements
-                        .mapNotNull { it.toPlace() }
+                    overpassPlaces = result.data.elements
+                        .mapNotNull { it.toPlace(lang) }
                         .distinctBy { it.id }
-                        .sortedWith(
-                            compareBy<Place> { it.rankScore(point) }
-                                .thenBy { it.priority() }
-                        )
-                    if (places.isNotEmpty()) return places
+                    if (overpassPlaces.isNotEmpty()) break
                 }
                 is DomainResult.Failure -> lastError =
                     result.error.cause ?: IOException(result.error.message)
             }
         }
 
-        // Overpass mirrors are often overloaded. Wikipedia geosearch is a
-        // reliable second source: it finds nearby monuments, parks and buildings
-        // that already have an article, and those articles make rich stories.
-        val wikiPlaces = findWikipediaNearby(point, lang, radiusMeters)
-        if (wikiPlaces.isNotEmpty()) return wikiPlaces
+        // Wikipedia geosearch is not only a fallback for overloaded Overpass
+        // mirrors. It is also the quality signal: a place with an article gets
+        // a concrete story instead of generic filler. Match Overpass objects to
+        // their articles and keep article-only places as additional candidates.
+        val wikiItems = findWikipediaItems(point, lang, radiusMeters)
+        val matchedTitles = mutableSetOf<String>()
+        val matchedPlaces = overpassPlaces.map { place ->
+            val existing = place.tags["wikipedia"]
+            if (existing != null) {
+                matchedTitles += existing.substringAfter(':')
+                return@map place
+            }
+            val article = wikiItems.firstOrNull { matchesArticle(place, it) }
+                ?: return@map place
+            matchedTitles += article.title
+            place.copy(
+                tags = place.tags + ("wikipedia" to "$lang:${article.title}")
+            )
+        }
+        val articleOnlyPlaces = wikiItems
+            .filterNot { it.title in matchedTitles }
+            .map { it.toPlace(lang) }
+
+        val places = (matchedPlaces + articleOnlyPlaces)
+            .distinctBy { it.id }
+            .sortedWith(
+                compareBy<Place> { it.rankScore(point) }
+                    .thenBy { it.priority() }
+            )
+            .take(MAX_PLACES)
+
+        if (places.isNotEmpty()) return places
 
         // A successful Overpass response with no named objects is not a network
         // error: the walker is simply in a place without a known story. Return
@@ -194,11 +218,11 @@ class PlaceRepositoryImpl @Inject constructor(
         return summary(language, match.title)
     }
 
-    private suspend fun findWikipediaNearby(
+    private suspend fun findWikipediaItems(
         point: GeoPoint,
         language: String,
         radiusMeters: Int
-    ): List<Place> {
+    ): List<WikipediaGeoSearchItemDto> {
         val radius = radiusMeters.coerceIn(MIN_WIKI_RADIUS, MAX_WIKI_RADIUS)
         val url = "https://$language.wikipedia.org/w/api.php" +
             "?action=query&list=geosearch" +
@@ -208,15 +232,7 @@ class PlaceRepositoryImpl @Inject constructor(
             is DomainResult.Success -> result.data.query?.geosearch.orEmpty()
             is DomainResult.Failure -> return emptyList()
         }
-        return items
-            .filter { it.dist <= radius }
-            .map { it.toPlace(language) }
-            .distinctBy { it.id }
-            .sortedWith(
-                compareBy<Place> { it.rankScore(point) }
-                    .thenBy { it.priority() }
-            )
-            .take(MAX_PLACES)
+        return items.filter { it.dist <= radius }
     }
 
     private fun WikipediaGeoSearchItemDto.toPlace(language: String): Place {
@@ -295,6 +311,20 @@ class PlaceRepositoryImpl @Inject constructor(
         }
     }
 
+    /**
+     * A name match alone is not enough: "Администрация Нижнего Новгорода" and
+     * "Михайло-Архангельский собор (Нижний Новгород)" share the city name but
+     * are different objects. The article must also be near the place itself.
+     */
+    private fun matchesArticle(
+        place: Place,
+        item: WikipediaGeoSearchItemDto
+    ): Boolean {
+        if (!titleMatches(place.name.orEmpty(), item.title)) return false
+        val articlePoint = GeoPoint(item.lat, item.lon)
+        return place.location.distanceTo(articlePoint) <= ARTICLE_MATCH_RADIUS_METERS
+    }
+
     private fun tokens(value: String): List<String> = value
         .lowercase()
         .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
@@ -332,6 +362,7 @@ class PlaceRepositoryImpl @Inject constructor(
         private const val MIN_FACT_LENGTH = 40
         private const val MIN_TOKEN_LENGTH = 3
         private const val MIN_STEM_LENGTH = 4
+        private const val ARTICLE_MATCH_RADIUS_METERS = 150.0
 
         private val STOP_WORDS = setOf(
             "улица", "проспект", "площадь", "переулок", "бульвар", "шоссе",

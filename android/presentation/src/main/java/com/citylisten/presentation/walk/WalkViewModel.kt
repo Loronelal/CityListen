@@ -69,11 +69,34 @@ class WalkViewModel @Inject constructor(
     private var lastPlaceId: String? = null
     private var lastAutoPlayedPlaceId: String? = null
     private var language: String = DEFAULT_LANGUAGE
+    private var currentLanguage: String? = null
 
     init {
         viewModelScope.launch {
-            observeLanguage().collect { language = it }
+            observeLanguage().collect { observed ->
+                val changed = currentLanguage != null && currentLanguage != observed
+                currentLanguage = observed
+                language = observed
+                if (changed) refreshForLanguage()
+            }
         }
+    }
+
+    /**
+     * The address and the story are generated in the selected language. When the
+     * walker changes the language mid-walk, the old Russian address and story
+     * must not stay on screen next to English labels.
+     */
+    private fun refreshForLanguage() {
+        speakStoryUseCase.stop()
+        val point = _locationState.value.point ?: return
+        lastRequestedPoint = null
+        lastDetectedPoint = null
+        lastPlaceId = null
+        lastAutoPlayedPlaceId = null
+        pendingAddressFallbackPoint = null
+        requestAddress(point)
+        detectPlace(point)
     }
 
     val uiState: StateFlow<WalkUiState> = retryTrigger
@@ -306,9 +329,11 @@ class WalkViewModel @Inject constructor(
             }
         }
         val facts = buildList {
-            add(Fact("Адрес: ${address.shortName}", FactSource.OSM))
+            val addressLabel = if (language.startsWith("en")) "Address" else "Адрес"
+            val districtLabel = if (language.startsWith("en")) "District" else "Район"
+            add(Fact("$addressLabel: ${address.shortName}", FactSource.OSM))
             address.district?.takeIf { it.isNotBlank() }?.let {
-                add(Fact("Район: $it", FactSource.OSM))
+                add(Fact("$districtLabel: $it", FactSource.OSM))
             }
         }
         val place = Place(
@@ -335,7 +360,9 @@ class WalkViewModel @Inject constructor(
         "shop" -> PlaceType.SHOP
         "amenity" -> when {
             poiName?.contains("кафе", ignoreCase = true) == true ||
-                poiName?.contains("ресторан", ignoreCase = true) == true -> PlaceType.CAFE
+                poiName?.contains("ресторан", ignoreCase = true) == true ||
+                poiName?.contains("cafe", ignoreCase = true) == true ||
+                poiName?.contains("restaurant", ignoreCase = true) == true -> PlaceType.CAFE
             else -> PlaceType.BUILDING
         }
         else -> PlaceType.BUILDING
@@ -376,10 +403,11 @@ class WalkViewModel @Inject constructor(
                 address.district?.takeIf { it.isNotBlank() }?.let { put("addr:district", it) }
             }
         }
-        val extraFacts = if (facts.any { it.text.startsWith("Адрес:") }) {
+        val extraFacts = if (facts.any { it.text.startsWith("Адрес:") || it.text.startsWith("Address:") }) {
             emptyList()
         } else {
-            listOf(Fact("Рядом: ${address.shortName}", FactSource.OSM))
+            val nearbyLabel = if (language.startsWith("en")) "Nearby" else "Рядом"
+            listOf(Fact("$nearbyLabel: ${address.shortName}", FactSource.OSM))
         }
         return copy(tags = tags + extraTags, facts = facts + extraFacts)
     }

@@ -3,6 +3,7 @@ package com.citylisten.data.repository
 import com.citylisten.data.remote.api.NominatimApi
 import com.citylisten.data.remote.mapper.toDomain
 import com.citylisten.data.remote.safeApiCall
+import com.citylisten.data.text.transliterateCyrillic
 import com.citylisten.domain.model.Address
 import com.citylisten.domain.model.GeoPoint
 import com.citylisten.domain.repository.AddressRepository
@@ -29,6 +30,7 @@ class NominatimAddressRepository @Inject constructor(
         return when (result) {
             is DomainResult.Success -> {
                 val address = result.data.toDomain()
+                    ?.let { if (language.startsWith("en")) it.transliterated() else it }
                 if (address == null) {
                     DomainResult.Failure(
                         DomainError(DomainErrorType.UNKNOWN, "Не удалось определить адрес")
@@ -41,3 +43,12 @@ class NominatimAddressRepository @Inject constructor(
         }
     }
 }
+
+private fun Address.transliterated(): Address = copy(
+    displayName = displayName.transliterateCyrillic(),
+    road = road?.transliterateCyrillic(),
+    houseNumber = houseNumber?.transliterateCyrillic(),
+    city = city?.transliterateCyrillic(),
+    district = district?.transliterateCyrillic(),
+    poiName = poiName?.transliterateCyrillic()
+)

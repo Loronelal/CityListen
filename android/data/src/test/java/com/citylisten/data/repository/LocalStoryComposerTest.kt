@@ -74,4 +74,28 @@ class LocalStoryComposerTest {
         assertTrue(story.text.contains("park"))
         assertTrue(story.language == "en")
     }
+
+    @Test
+    fun `english fallback does not leak russian facts or names`() {
+        val place = Place(
+            id = "osm:relation/2906868",
+            name = "Мемориальная стена",
+            type = PlaceType.MONUMENT,
+            location = GeoPoint(56.3287, 44.0020),
+            facts = listOf(
+                Fact(
+                    "«Горьковчане в Великой Отечественной войне» — мемориал.",
+                    FactSource.WIKIPEDIA
+                ),
+                Fact("Вид памятника: стена", FactSource.OSM)
+            )
+        )
+
+        val story = composer.compose(place, "en")
+
+        assertFalse(story.text.any { it in '\u0400'..'\u04FF' })
+        assertFalse(story.title.any { it in '\u0400'..'\u04FF' })
+        assertTrue(story.text.contains("monument"))
+        assertTrue(story.language == "en")
+    }
 }

@@ -1,5 +1,6 @@
 package com.citylisten.data.repository
 
+import com.citylisten.data.local.STORY_CACHE_VERSION
 import com.citylisten.data.local.StoryDao
 import com.citylisten.data.local.toDomain
 import com.citylisten.data.local.toEntity
@@ -40,7 +41,9 @@ class StoryRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getCached(placeId: String, language: String): Story? {
-        return storyDao.getCached(placeId, language)?.toDomain()?.copy(cached = true)
+        return storyDao.getCached(placeId, language, STORY_CACHE_VERSION)
+            ?.toDomain()
+            ?.copy(cached = true)
     }
 
     override fun observeHistory(): Flow<List<Story>> {

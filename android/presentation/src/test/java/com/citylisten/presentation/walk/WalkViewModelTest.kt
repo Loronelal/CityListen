@@ -294,6 +294,35 @@ class WalkViewModelTest {
     }
 
     @Test
+    fun `changing language reloads address in the new language`() = runTest {
+        val locationRepository = FakeLocationRepository()
+        val addressRepository = FakeAddressRepository()
+        val settingsRepository = FakeSettingsRepository(consent = true)
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(),
+            locationRepository = locationRepository,
+            addressRepository = addressRepository,
+            settingsRepository = settingsRepository
+        )
+        val point = GeoPoint(55.75, 37.61)
+
+        viewModel.startWalk()
+        runCurrent()
+        locationRepository.emit(point)
+        advanceUntilIdle()
+        assertEquals(listOf("ru"), addressRepository.languages)
+
+        settingsRepository.setLanguage("en")
+        advanceUntilIdle()
+
+        assertEquals(listOf("ru", "en"), addressRepository.languages)
+        assertEquals(
+            WalkAddressUiState.Content(FakeAddressRepository.ADDRESS),
+            viewModel.addressState.value
+        )
+    }
+
+    @Test
     fun `address failure shows retry and reloads the same point`() = runTest {
         val locationRepository = FakeLocationRepository()
         val addressRepository = FakeAddressRepository(
@@ -542,13 +571,14 @@ class WalkViewModelTest {
         locationRepository: FakeLocationRepository = FakeLocationRepository(),
         addressRepository: FakeAddressRepository = FakeAddressRepository(),
         placeRepository: FakePlaceRepository = FakePlaceRepository(),
-        ttsRepository: FakeTtsRepository = FakeTtsRepository()
+        ttsRepository: FakeTtsRepository = FakeTtsRepository(),
+        settingsRepository: FakeSettingsRepository? = null
     ): WalkViewModel {
-        val settingsRepository = FakeSettingsRepository(consent = consent)
+        val settings = settingsRepository ?: FakeSettingsRepository(consent = consent)
         return WalkViewModel(
             getLastStory = GetLastStoryUseCase(repository),
-            observeLocationConsent = ObserveLocationConsentUseCase(settingsRepository),
-            startWalkUseCase = StartWalkUseCase(locationRepository, settingsRepository),
+            observeLocationConsent = ObserveLocationConsentUseCase(settings),
+            startWalkUseCase = StartWalkUseCase(locationRepository, settings),
             getAddress = GetAddressUseCase(addressRepository),
             detectNearbyPlace = DetectNearbyPlaceUseCase(placeRepository),
             generateStory = GenerateStoryUseCase(
@@ -556,7 +586,7 @@ class WalkViewModelTest {
                 EnrichPlaceUseCase(placeRepository)
             ),
             speakStoryUseCase = SpeakStoryUseCase(ttsRepository),
-            observeLanguage = ObserveLanguageUseCase(settingsRepository)
+            observeLanguage = ObserveLanguageUseCase(settings)
         )
     }
 

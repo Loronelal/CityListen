@@ -62,6 +62,29 @@ class PlaceMapperTest {
     }
 
     @Test
+    fun `english mapping prefers the english name and english fact labels`() {
+        val element = OverpassElementDto(
+            type = "way",
+            id = 219812603,
+            center = com.citylisten.data.remote.dto.OverpassCenterDto(56.32889, 44.0025),
+            tags = mapOf(
+                "historic" to "memorial",
+                "memorial" to "obelisk",
+                "memorial:subject" to "Минину и Пожарскому",
+                "name" to "Обелиск Минину и Пожарскому",
+                "name:en" to "Obelisk to Minin and Pozharsky"
+            )
+        )
+
+        val place = element.toPlace("en")
+
+        assertNotNull(place)
+        assertEquals("Obelisk to Minin and Pozharsky", place!!.name)
+        assertTrue(place.facts.any { it.text == "Memorial type: obelisk" })
+        assertTrue(place.facts.none { it.text.startsWith("Вид памятника:") })
+    }
+
+    @Test
     fun `ignores unnamed elements`() {
         val element = OverpassElementDto(
             type = "node",
@@ -130,5 +153,51 @@ class PlaceMapperTest {
         )
 
         assertTrue(monument.rankScore(origin) < park.rankScore(origin))
+    }
+
+    @Test
+    fun `a place with an article outranks a plain place at the same distance`() {
+        val origin = GeoPoint(56.3108606, 43.9334479)
+        val plain = Place(
+            id = "osm:relation/1",
+            name = "Мемориальная стена",
+            type = PlaceType.MONUMENT,
+            location = GeoPoint(56.3111000, 43.9334479),
+            tags = mapOf("historic" to "memorial")
+        )
+        val withArticle = plain.copy(
+            id = "osm:way/2",
+            name = "Обелиск Минину и Пожарскому",
+            tags = mapOf(
+                "historic" to "memorial",
+                "wikipedia" to "ru:Обелиск в честь Минина и Пожарского"
+            )
+        )
+
+        assertTrue(withArticle.rankScore(origin) < plain.rankScore(origin))
+    }
+
+    @Test
+    fun `park in front still beats a distant monument with an article`() {
+        val origin = GeoPoint(56.3108606, 43.9334479)
+        val park = Place(
+            id = "osm:way/1",
+            name = "Парк имени 1 Мая",
+            type = PlaceType.PARK,
+            location = GeoPoint(56.3109000, 43.9335000),
+            tags = mapOf("leisure" to "park")
+        )
+        val monument = Place(
+            id = "osm:node/2",
+            name = "В. И. Ленину",
+            type = PlaceType.MONUMENT,
+            location = GeoPoint(56.3118000, 43.9334479),
+            tags = mapOf(
+                "historic" to "memorial",
+                "wikipedia" to "ru:Памятник Ленину в Нижнем Новгороде"
+            )
+        )
+
+        assertTrue(park.rankScore(origin) < monument.rankScore(origin))
     }
 }

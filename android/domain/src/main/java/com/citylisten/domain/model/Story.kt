@@ -20,13 +20,20 @@ data class Story(
         get() = id.startsWith(LOCAL_ID_PREFIX)
 
     /**
-     * A Russian story must not contain Latin letters. Older cached LLM stories
-     * can contain words like "midst", so they are regenerated instead of
-     * being treated as stable cache entries.
+     * A Russian story must not contain Latin letters. An English story must not
+     * contain Cyrillic letters: old English stories could keep a Russian street
+     * name from the address, so they are regenerated instead of being reused.
      */
     fun containsLatinLetters(): Boolean =
         language.startsWith("ru") &&
             text.any { it in 'A'..'Z' || it in 'a'..'z' }
+
+    fun containsCyrillicLetters(): Boolean =
+        language.startsWith("en") &&
+            text.any { it in '\u0400'..'\u04FF' }
+
+    fun isStaleForLanguage(): Boolean =
+        containsLatinLetters() || containsCyrillicLetters()
 
     companion object {
         const val LOCAL_ID_PREFIX = "local:"
