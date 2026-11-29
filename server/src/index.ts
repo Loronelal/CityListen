@@ -340,9 +340,9 @@ app.post('/v1/stories', async (c) => {
   if (!parsed.success) return errorResponse('VALIDATION_ERROR', 'Invalid body', 400, parsed.error.flatten())
   const { placeId, language, placeName, placeType, address, facts } = parsed.data
 
-  // v3: reject cached stories that still contain Latin letters in Russian
-  // text (the LLM used to insert words like "midst").
-  const cacheKey = `story:v3:${placeId}:${language}`
+  // v4: the prompt now forbids invented centrality and history for sparse
+  // places, so older cached stories must be regenerated.
+  const cacheKey = `story:v4:${placeId}:${language}`
   const cached = await c.env.CACHE.get(cacheKey, 'json') as { text?: string; title?: string } | null
   const cachedText = cached?.text?.trim() ?? ''
   const cachedIsValid = cachedText.length > 0 &&
