@@ -23,6 +23,8 @@ class FakeSettingsRepository(
         private set
     var profileName: String = profileName
         private set
+    var onboardingWrites: Int = 0
+        private set
 
     private val consentFlow = MutableStateFlow(consent)
     private val languageFlow = MutableStateFlow(language)
@@ -48,6 +50,7 @@ class FakeSettingsRepository(
 
     override suspend fun setOnboardingCompleted(completed: Boolean) {
         onboardingCompleted = completed
+        onboardingWrites++
         onboardingFlow.value = completed
     }
 

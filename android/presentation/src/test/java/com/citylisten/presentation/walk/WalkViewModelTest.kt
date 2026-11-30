@@ -8,6 +8,7 @@ import com.citylisten.domain.model.Story
 import com.citylisten.domain.repository.StoryRepository
 import com.citylisten.domain.result.DomainError
 import com.citylisten.domain.result.DomainErrorType
+import com.citylisten.domain.result.DomainException
 import com.citylisten.domain.result.DomainResult
 import com.citylisten.domain.usecase.DetectNearbyPlaceUseCase
 import com.citylisten.domain.usecase.EnrichPlaceUseCase
@@ -34,6 +35,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -637,6 +639,173 @@ class WalkViewModelTest {
         assertEquals(WalkPlaceUiState.Idle, viewModel.placeState.value)
     }
 
+    @Test
+    fun `place failure without an address becomes a network error`() = runTest {
+        val point = GeoPoint(55.75, 37.61)
+        val locationRepository = FakeLocationRepository()
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(),
+            locationRepository = locationRepository,
+            addressRepository = FakeAddressRepository(
+                result = DomainResult.Failure(
+                    DomainError(DomainErrorType.NETWORK, "Нет адреса")
+                )
+            ),
+            placeRepository = FakePlaceRepository(failure = IOException("offline"))
+        )
+
+        viewModel.startWalk()
+        runCurrent()
+        locationRepository.emit(point)
+        advanceUntilIdle()
+
+        assertEquals(
+            WalkPlaceUiState.Error(WalkError.NETWORK),
+            viewModel.placeState.value
+        )
+        viewModel.stopWalk()
+    }
+
+    @Test
+    fun `story timeout becomes a timeout error`() = runTest {
+        val point = GeoPoint(55.75, 37.61)
+        val place = Place("osm:node/1", "Парк", PlaceType.PARK, point)
+        val locationRepository = FakeLocationRepository()
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(
+                generateError = DomainException(
+                    DomainError(DomainErrorType.TIMEOUT, "timeout")
+                )
+            ),
+            locationRepository = locationRepository,
+            placeRepository = FakePlaceRepository(nearbyPlaces = listOf(place))
+        )
+
+        viewModel.startWalk()
+        runCurrent()
+        locationRepository.emit(point)
+        advanceUntilIdle()
+
+        assertEquals(
+            WalkPlaceUiState.Error(WalkError.TIMEOUT),
+            viewModel.placeState.value
+        )
+        viewModel.stopWalk()
+    }
+
+    @Test
+    fun `story server failure becomes a server error`() = runTest {
+        val point = GeoPoint(55.75, 37.61)
+        val place = Place("osm:node/1", "Парк", PlaceType.PARK, point)
+        val locationRepository = FakeLocationRepository()
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(
+                generateError = RuntimeException("server down")
+            ),
+            locationRepository = locationRepository,
+            placeRepository = FakePlaceRepository(nearbyPlaces = listOf(place))
+        )
+
+        viewModel.startWalk()
+        runCurrent()
+        locationRepository.emit(point)
+        advanceUntilIdle()
+
+        assertEquals(
+            WalkPlaceUiState.Error(WalkError.SERVER),
+            viewModel.placeState.value
+        )
+        viewModel.stopWalk()
+    }
+
+    @Test
+    fun `pause and resume before start do nothing`() = runTest {
+        val viewModel = createViewModel(repository = FakeStoryRepository())
+
+        viewModel.pauseWalk()
+        viewModel.resumeWalk()
+
+        assertFalse(viewModel.locationState.value.isWalking)
+        assertEquals(null, viewModel.locationState.value.point)
+    }
+
+    @Test
+    fun `play story without a story does nothing`() = runTest {
+        val tts = FakeTtsRepository()
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(),
+            ttsRepository = tts
+        )
+
+        viewModel.playStory()
+
+        assertNull(tts.spokenText)
+    }
+
+    @Test
+    fun `retry without a point keeps idle state`() = runTest {
+        val viewModel = createViewModel(repository = FakeStoryRepository())
+
+        viewModel.retryPlace()
+        viewModel.retryAddress()
+
+        assertEquals(WalkPlaceUiState.Idle, viewModel.placeState.value)
+        assertEquals(WalkAddressUiState.Idle, viewModel.addressState.value)
+    }
+
+    @Test
+    fun `stop walk twice is safe`() = runTest {
+        val viewModel = createViewModel(repository = FakeStoryRepository())
+
+        viewModel.stopWalk()
+        viewModel.stopWalk()
+
+        assertEquals(WalkPlaceUiState.Idle, viewModel.placeState.value)
+        assertFalse(viewModel.locationState.value.isWalking)
+    }
+
+    @Test
+    fun `start walk twice keeps walking`() = runTest {
+        val locationRepository = FakeLocationRepository()
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(),
+            locationRepository = locationRepository
+        )
+
+        viewModel.startWalk()
+        viewModel.startWalk()
+
+        assertTrue(viewModel.locationState.value.isWalking)
+        viewModel.stopWalk()
+    }
+
+    @Test
+    fun `unknown domain error becomes unknown error`() = runTest {
+        val point = GeoPoint(55.75, 37.61)
+        val place = Place("osm:node/1", "Парк", PlaceType.PARK, point)
+        val locationRepository = FakeLocationRepository()
+        val viewModel = createViewModel(
+            repository = FakeStoryRepository(
+                generateError = DomainException(
+                    DomainError(DomainErrorType.UNKNOWN, "unknown")
+                )
+            ),
+            locationRepository = locationRepository,
+            placeRepository = FakePlaceRepository(nearbyPlaces = listOf(place))
+        )
+
+        viewModel.startWalk()
+        runCurrent()
+        locationRepository.emit(point)
+        advanceUntilIdle()
+
+        assertEquals(
+            WalkPlaceUiState.Error(WalkError.UNKNOWN),
+            viewModel.placeState.value
+        )
+        viewModel.stopWalk()
+    }
+
     private fun createViewModel(
         repository: FakeStoryRepository,
         consent: Boolean = true,
@@ -677,17 +846,21 @@ class WalkViewModelTest {
 }
 
 private class FakeStoryRepository(
-    var history: Flow<List<Story>> = MutableStateFlow(emptyList())
+    var history: Flow<List<Story>> = MutableStateFlow(emptyList()),
+    var generateError: Throwable? = null
 ) : StoryRepository {
 
-    override suspend fun generate(place: Place, language: String): Story = Story(
-        id = "story_${place.id}",
-        placeId = place.id,
-        title = place.name ?: "Рассказ",
-        text = "Это достаточно длинный текст рассказа для проверки озвучки места.",
-        language = language,
-        createdAt = Instant.now()
-    )
+    override suspend fun generate(place: Place, language: String): Story {
+        generateError?.let { throw it }
+        return Story(
+            id = "story_${place.id}",
+            placeId = place.id,
+            title = place.name ?: "Рассказ",
+            text = "Это достаточно длинный текст рассказа для проверки озвучки места.",
+            language = language,
+            createdAt = Instant.now()
+        )
+    }
 
     override suspend fun save(story: Story) = Unit
 
