@@ -27,4 +27,50 @@ class TransliterationTest {
         assertTrue("Кремль".hasCyrillic())
         assertFalse("Kremlin".hasCyrillic())
     }
+
+    @Test
+    fun `transliterates uppercase and multi letter characters`() {
+        assertEquals("Kreml", "Кремль".transliterateCyrillic())
+        assertEquals("Shchuka", "Щука".transliterateCyrillic())
+        assertEquals("Yuriy", "Юрий".transliterateCyrillic())
+    }
+
+    @Test
+    fun `keeps punctuation digits and spaces`() {
+        assertEquals(
+            "ulitsa Lenina, 1",
+            "улица Ленина, 1".transliterateCyrillic()
+        )
+    }
+
+    @Test
+    fun `transliterates ukrainian letters`() {
+        assertEquals("Kiyiv", "Київ".transliterateCyrillic())
+    }
+
+    @Test
+    fun `handles an empty string`() {
+        assertEquals("", "".transliterateCyrillic())
+        assertFalse("".hasCyrillic())
+    }
+
+    @Test
+    fun `transliterates the full russian alphabet`() {
+        assertEquals(
+            "abvgdeezhziyklmnoprstufkhtschshshchyeyuya",
+            "абвгдеёжзийклмнопрстуфхцчшщъыьэюя".transliterateCyrillic()
+        )
+        assertEquals(
+            "ABVGDEEZhZIYKLMNOPRSTUFKhTsChShShchYEYuYa",
+            "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ".transliterateCyrillic()
+        )
+    }
+
+    @Test
+    fun `transliterates the full ukrainian alphabet`() {
+        assertEquals(
+            "iyiyegIYiYeG",
+            "іїєґІЇЄҐ".transliterateCyrillic()
+        )
+    }
 }

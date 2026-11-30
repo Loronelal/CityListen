@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
@@ -119,6 +120,27 @@ class NominatimAddressRepositoryTest {
             DomainErrorType.UNKNOWN,
             (result as DomainResult.Failure).error.type
         )
+    }
+
+    @Test
+    fun `transliterates russian fields for english`() = runTest {
+        coEvery {
+            api.reverse(point.latitude, point.longitude, "en")
+        } returns NominatimResponseDto(
+            displayName = "Ивановский съезд, Нижний Новгород",
+            address = NominatimAddressDto(
+                road = "Ивановский съезд",
+                city = "Нижний Новгород"
+            )
+        )
+
+        val result = repository.reverseGeocode(point, "en")
+
+        assertTrue(result is DomainResult.Success)
+        val address = (result as DomainResult.Success).data
+        assertEquals("Ivanovskiy sezd", address.road)
+        assertEquals("Nizhniy Novgorod", address.city)
+        assertFalse(address.shortName.any { it in '\u0400'..'\u04FF' })
     }
 
     private fun httpException(code: Int): HttpException = HttpException(

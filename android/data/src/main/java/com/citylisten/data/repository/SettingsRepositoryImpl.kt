@@ -21,9 +21,18 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
  * Реализация [SettingsRepository] на основе DataStore для пользовательских настроек.
  */
 @Singleton
-class SettingsRepositoryImpl @Inject constructor(
-    @ApplicationContext private val context: Context
-) : SettingsRepository {
+class SettingsRepositoryImpl : SettingsRepository {
+
+    private val dataStore: DataStore<Preferences>
+
+    @Inject
+    constructor(@ApplicationContext context: Context) {
+        dataStore = context.dataStore
+    }
+
+    internal constructor(dataStore: DataStore<Preferences>) {
+        this.dataStore = dataStore
+    }
 
     private object Keys {
         val CONSENT = booleanPreferencesKey("location_consent")
@@ -37,7 +46,7 @@ class SettingsRepositoryImpl @Inject constructor(
      * Наблюдает за тем, дал ли пользователь согласие на геолокацию.
      */
     override fun observeLocationConsent(): Flow<Boolean> {
-        return context.dataStore.data.map { prefs ->
+        return dataStore.data.map { prefs ->
             prefs[Keys.CONSENT] ?: false
         }
     }
@@ -46,14 +55,14 @@ class SettingsRepositoryImpl @Inject constructor(
      * Сохраняет согласие пользователя на геолокацию.
      */
     override suspend fun setLocationConsent(consent: Boolean) {
-        context.dataStore.edit { it[Keys.CONSENT] = consent }
+        dataStore.edit { it[Keys.CONSENT] = consent }
     }
 
     /**
      * Наблюдает за выбранным языком интерфейса, по умолчанию русским.
      */
     override fun observeLanguage(): Flow<String> {
-        return context.dataStore.data.map { prefs ->
+        return dataStore.data.map { prefs ->
             prefs[Keys.LANGUAGE] ?: "ru"
         }
     }
@@ -62,14 +71,14 @@ class SettingsRepositoryImpl @Inject constructor(
      * Сохраняет выбранный язык интерфейса.
      */
     override suspend fun setLanguage(language: String) {
-        context.dataStore.edit { it[Keys.LANGUAGE] = language }
+        dataStore.edit { it[Keys.LANGUAGE] = language }
     }
 
     /**
      * Наблюдает за тем, завершён ли онбординг.
      */
     override fun observeOnboardingCompleted(): Flow<Boolean> {
-        return context.dataStore.data.map { prefs ->
+        return dataStore.data.map { prefs ->
             prefs[Keys.ONBOARDING_COMPLETED] ?: false
         }
     }
@@ -78,14 +87,14 @@ class SettingsRepositoryImpl @Inject constructor(
      * Сохраняет флаг завершения онбординга.
      */
     override suspend fun setOnboardingCompleted(completed: Boolean) {
-        context.dataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
+        dataStore.edit { it[Keys.ONBOARDING_COMPLETED] = completed }
     }
 
     /**
      * Наблюдает за выбранным режимом темы, по умолчанию системным.
      */
     override fun observeThemeMode(): Flow<ThemeMode> {
-        return context.dataStore.data.map { prefs ->
+        return dataStore.data.map { prefs ->
             ThemeMode.entries.firstOrNull { it.name == prefs[Keys.THEME_MODE] }
                 ?: ThemeMode.SYSTEM
         }
@@ -95,14 +104,14 @@ class SettingsRepositoryImpl @Inject constructor(
      * Сохраняет выбранный режим темы.
      */
     override suspend fun setThemeMode(mode: ThemeMode) {
-        context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+        dataStore.edit { it[Keys.THEME_MODE] = mode.name }
     }
 
     /**
      * Наблюдает за сохранённым именем профиля.
      */
     override fun observeProfileName(): Flow<String> {
-        return context.dataStore.data.map { prefs ->
+        return dataStore.data.map { prefs ->
             prefs[Keys.PROFILE_NAME] ?: ""
         }
     }
@@ -111,6 +120,6 @@ class SettingsRepositoryImpl @Inject constructor(
      * Сохраняет имя профиля.
      */
     override suspend fun setProfileName(name: String) {
-        context.dataStore.edit { it[Keys.PROFILE_NAME] = name }
+        dataStore.edit { it[Keys.PROFILE_NAME] = name }
     }
 }
