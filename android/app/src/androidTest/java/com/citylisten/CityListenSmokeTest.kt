@@ -1,10 +1,6 @@
 package com.citylisten
 
 import android.Manifest
-import android.annotation.SuppressLint
-import android.content.Context
-import android.location.Location
-import android.location.LocationManager
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.test.filter
@@ -14,11 +10,17 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.citylisten.di.RepositoryModule
+import com.citylisten.testing.TEST_POINT
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.UninstallModules
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -27,13 +29,19 @@ import org.osmdroid.views.MapView
 import kotlin.math.abs
 
 @RunWith(AndroidJUnit4::class)
+@HiltAndroidTest
+@UninstallModules(RepositoryModule::class)
 class CityListenSmokeTest {
 
-    @get:Rule
+    @get:Rule(order = 0)
+    val hiltRule = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Before
     fun grantLocationPermission() {
+        hiltRule.inject()
         val uiAutomation = InstrumentationRegistry.getInstrumentation().uiAutomation
         uiAutomation.grantRuntimePermission(
             "com.citylisten",
@@ -47,7 +55,14 @@ class CityListenSmokeTest {
 
     @Test
     fun mainScreensOpenAndMapRendersTiles() {
-        waitForAnyText("Прогулка", "Walk")
+        try {
+            waitForAnyText("Прогулка", "Walk")
+        } catch (error: Throwable) {
+            throw AssertionError(
+                "Unexpected screen: ${composeRule.onRoot().printToString()}",
+                error
+            )
+        }
         clickNavigation("Карта", "Map")
 
         waitForAnyText("Карта", "Map")
@@ -57,9 +72,8 @@ class CityListenSmokeTest {
             waitForAnyContentDescription("Показать моё местоположение", "Show my location")
         )
 
-        val location = waitForLastKnownLocation()
-        assumeTrue("A location fix is required to check map centering", location != null)
-        waitForMapCenter(location!!.latitude, location.longitude)
+        val location = TEST_POINT
+        waitForMapCenter(location.latitude, location.longitude)
 
         // Pan away, then check that the location button returns the camera.
         composeRule.runOnUiThread {
@@ -102,29 +116,6 @@ class CityListenSmokeTest {
 
         clickNavigation("Настройки", "Settings")
         waitForAnyText("Настройки", "Settings")
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun lastKnownLocation(): Location? {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-            ?: return null
-        return manager.getProviders(true)
-            .mapNotNull { provider ->
-                runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
-            }
-            .maxByOrNull { it.time }
-    }
-
-    private fun waitForLastKnownLocation(timeoutMillis: Long = 20_000): Location? {
-        var location: Location? = null
-        runCatching {
-            composeRule.waitUntil(timeoutMillis) {
-                location = lastKnownLocation()
-                location != null
-            }
-        }
-        return location
     }
 
     private fun waitForMapCenter(

@@ -6,8 +6,13 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import com.citylisten.di.RepositoryModule
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.UninstallModules
 import org.junit.Assert.assertNotNull
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -20,13 +25,19 @@ import org.junit.runner.RunWith
  * UiAutomator instead.
  */
 @RunWith(AndroidJUnit4::class)
+@HiltAndroidTest
+@UninstallModules(RepositoryModule::class)
 class CityListenDeviceSmokeTest {
+
+    @get:Rule(order = 0)
+    val hiltRule = HiltAndroidRule(this)
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private lateinit var device: UiDevice
 
     @Before
     fun launchApp() {
+        hiltRule.inject()
         device = UiDevice.getInstance(instrumentation)
     }
 
