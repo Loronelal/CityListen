@@ -113,6 +113,8 @@ APK: `app/build/outputs/apk/release/app-release.apk`.
 - `KEY_ALIAS` — `citylisten`;
 - `KEY_PASSWORD` — пароль ключа.
 
+Если секреты не заданы, workflow пропускает сборку с предупреждением и завершается успешно; APK из draft-релиза всё равно доступен.
+
 ### Публикация GitHub Release
 
 1. Запушить `main` и тег: `git push origin main && git push origin v1.0`.
