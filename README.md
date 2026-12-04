@@ -143,8 +143,6 @@ cd android
 
 APK лежит в [GitHub Releases](https://github.com/Loronelal/CityListen/releases/latest).
 
-<img src="docs/qr-release.png" alt="QR на релиз CityListen" width="180" />
-
 ## Метрики
 
 | Показатель | Значение |
@@ -168,11 +166,6 @@ APK лежит в [GitHub Releases](https://github.com/Loronelal/CityListen/rele
 | Бэкенд | [docs/08-backend.docx](docs/08-backend.docx) |
 | Тестирование сервера | [docs/11-server-testing.docx](docs/11-server-testing.docx) |
 | Тестирование приложения | [docs/25-app-testing.docx](docs/25-app-testing.docx) |
-| Итоговый отчёт | [docs/report.pdf](docs/report.pdf) |
-| Презентация | [docs/presentation.pdf](docs/presentation.pdf) |
-| Видео-демо | [docs/demo.mp4](docs/demo.mp4) |
-| План защиты | [docs/defense.md](docs/defense.md) |
-| Практика 23 | [docs/practice-23.md](docs/practice-23.md) |
 
 ## CHANGELOG
 
