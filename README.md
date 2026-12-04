@@ -106,7 +106,7 @@ cd android
 
 APK: `app/build/outputs/apk/release/app-release.apk`.
 
-При пуше тега `v*` workflow `.github/workflows/android-release.yml` собирает подписанный APK и создаёт GitHub Release. Для этого в настройках репозитория нужны секреты:
+При пуше тега `v*` workflow `.github/workflows/android-release.yml` собирает подписанный APK и прикладывает его артефактом. Для этого в настройках репозитория нужны секреты:
 
 - `KEYSTORE_BASE64` — `release.jks` в base64 (`base64 -w0 release.jks`);
 - `KEYSTORE_PASSWORD` — пароль хранилища;
