@@ -119,7 +119,7 @@ APK: `app/build/outputs/apk/release/app-release.apk`.
 
 1. Запушить `main` и тег: `git push origin main && git push origin v1.0`.
 2. Открыть [Releases](https://github.com/Loronelal/CityListen/releases), выбрать draft **CityListen 1.0**.
-3. Нажать **Publish release** — тег `v1.0` уже будет указывать на нужный коммит, APK и видео приложены к draft.
+3. Нажать **Publish release** — тег `v1.0` уже будет указывать на нужный коммит, APK приложен к draft.
 
 ### Server
 
