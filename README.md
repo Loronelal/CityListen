@@ -106,6 +106,13 @@ cd android
 
 APK: `app/build/outputs/apk/release/app-release.apk`.
 
+При пуше тега `v*` workflow `.github/workflows/android-release.yml` собирает подписанный APK и создаёт GitHub Release. Для этого в настройках репозитория нужны секреты:
+
+- `KEYSTORE_BASE64` — `release.jks` в base64 (`base64 -w0 release.jks`);
+- `KEYSTORE_PASSWORD` — пароль хранилища;
+- `KEY_ALIAS` — `citylisten`;
+- `KEY_PASSWORD` — пароль ключа.
+
 ### Server
 
 ```bash
@@ -155,6 +162,8 @@ APK лежит в [GitHub Releases](https://github.com/Loronelal/CityListen/rele
 | Тестирование приложения | [docs/25-app-testing.docx](docs/25-app-testing.docx) |
 | Итоговый отчёт | [docs/report.pdf](docs/report.pdf) |
 | Презентация | [docs/presentation.pdf](docs/presentation.pdf) |
+| Видео-демо | [docs/demo.mp4](docs/demo.mp4) |
+| План защиты | [docs/defense.md](docs/defense.md) |
 | Практика 23 | [docs/practice-23.md](docs/practice-23.md) |
 
 ## CHANGELOG
